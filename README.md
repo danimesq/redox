@@ -72,3 +72,8 @@ See [Redox in Action](https://www.redox-os.org/screens/) for photos and videos.
 <img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/cosmic-edit-redox.png">
 <img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/image-viewer.png">
 <img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/assets/raw/master/screenshots/Boot.png">
+
+
+## Security hardening
+
+See the [security hardening mindset](./docs/SECURITY-HARDENING-MINDSET.md) for repository-specific threat modeling, secure engineering rules, review checklists, and evidence requirements. This is an engineering policy, not a security certification.
