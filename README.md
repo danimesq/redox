@@ -49,7 +49,7 @@ The core repositories used by this fork are maintained under the `danimesq` GitH
 | Essential Repositories                                                               | Maintainer
 |-------------------------------------------------------------------------------------------------------------|---------------------------
 | [Kernel](https://github.com/danimesq/kernel)                                                               | **@danimesq**
-| [Base (essential system components and drivers)](https://gitlab.redox-os.org/redox-os/base)                             | **@jackpot51**
+| [Base (essential system components and drivers)](https://github.com/danimesq/base)                             | **@danimesq**
 | [RedoxFS (default filesystem)](https://github.com/danimesq/redoxfs)                                          | **@danimesq**
 | [relibc (C POSIX library written in Rust)](https://github.com/danimesq/relibc)                               | **@danimesq**
 | [Ion (defauilt shell)](https://gitlab.redox-os.org/redox-os/ion)                                            | **@jackpot51**
