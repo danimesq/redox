@@ -997,8 +997,8 @@ rustInstall()
 ###########################################################################
 boot()
 {
-    echo "Cloning gitlab repo..."
-    git clone https://gitlab.redox-os.org/redox-os/redox.git --origin upstream
+    echo "Cloning danimesq GitHub repository..."
+    git clone https://github.com/danimesq/redox.git --origin upstream
     echo "Creating .config with PODMAN_BUILD=0"
     echo 'PODMAN_BUILD?=0' > redox/.config
     echo "Cleaning up..."
@@ -1029,7 +1029,7 @@ boot()
 if [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
     usage
 elif [ "$1" == "-u" ]; then
-    git pull upstream master
+    git pull upstream main
     exit
 fi
 
@@ -1065,7 +1065,7 @@ if [ "Darwin" == "$(uname -s)" ]; then
 fi
 
 if [ "$update" == "true" ]; then
-    git pull upstream master
+    git pull upstream main
     exit
 fi
 
