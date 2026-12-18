@@ -44,19 +44,20 @@ For a new userspace hardware driver, implement it in `redox-os/base/drivers/`. U
 
 ## Ecosystem
 
-Some of the key repositories on the Redox GitLab:
+The core repositories used by this fork are maintained under the `danimesq` GitHub account:
 
 | Essential Repositories                                                               | Maintainer
 |-------------------------------------------------------------------------------------------------------------|---------------------------
-| [Kernel](https://gitlab.redox-os.org/redox-os/kernel)                                                       | **@jackpot51**
+| [Kernel](https://github.com/danimesq/kernel)                                                               | **@danimesq**
 | [Base (essential system components and drivers)](https://gitlab.redox-os.org/redox-os/base)                             | **@jackpot51**
-| [RedoxFS (default filesystem)](https://gitlab.redox-os.org/redox-os/redoxfs)                                | **@jackpot51**
-| [relibc (C POSIX library written in Rust)](https://gitlab.redox-os.org/redox-os/relibc)                     | **@jackpot51**
+| [RedoxFS (default filesystem)](https://github.com/danimesq/redoxfs)                                          | **@danimesq**
+| [relibc (C POSIX library written in Rust)](https://github.com/danimesq/relibc)                               | **@danimesq**
 | [Ion (defauilt shell)](https://gitlab.redox-os.org/redox-os/ion)                                            | **@jackpot51**
 | [Termion (terminal library)](https://gitlab.redox-os.org/redox-os/termion)                                  | **@jackpot51**
 | [pkgutils (current package manager)](https://gitlab.redox-os.org/redox-os/pkgutils)                         | **@jackpot51**
 | [Orbital (display server and window manager)](https://gitlab.redox-os.org/redox-os/orbital)                 | **@jackpot51**
-| This repo - the root of the Build System                                                                    | **@jackpot51** **@hatred_45**
+| [Bootloader](https://github.com/danimesq/bootloader)                                                        | **@danimesq**
+| This repo - the root of the Build System                                                                    | **@danimesq**
 | [Redoxer (tool for easy Redox development on Linux)](https://gitlab.redox-os.org/redox-os/redoxer)          | **@jackpot51**
 | [The Redox Book](https://gitlab.redox-os.org/redox-os/book)                                                 | **@jackpot51** **@hatred_45**
 | [Website](https://gitlab.redox-os.org/redox-os/website)                                                     | **@jackpot51** **@hatred_45**
