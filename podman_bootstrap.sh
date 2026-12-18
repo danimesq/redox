@@ -562,8 +562,8 @@ rustInstall()
 ###########################################################################
 boot()
 {
-    echo "Cloning gitlab repo..."
-    git clone https://gitlab.redox-os.org/redox-os/redox.git --origin upstream
+    echo "Cloning danimesq GitHub repository..."
+    git clone https://github.com/danimesq/redox.git --origin upstream
     echo "Creating .config with PODMAN_BUILD=1"
     echo 'PODMAN_BUILD?=1' > redox/.config
     if [[ "$(uname -m)" == "arm64" ]]; then
@@ -598,7 +598,7 @@ boot()
 if [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
     usage
 elif [ "$1" == "-u" ]; then
-    git pull upstream master
+    git pull upstream main
     exit
 fi
 
@@ -623,7 +623,7 @@ banner
 rustInstall "$noninteractive"
 
 if [ "$update" == "true" ]; then
-    git pull upstream master
+    git pull upstream main
     exit
 fi
 
