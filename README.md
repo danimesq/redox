@@ -1,5 +1,5 @@
 <p align="center">
-<img alt="Redox" width="346" src="https://gitlab.redox-os.org/redox-os/assets/raw/master/logos/redox/logo.png">
+  <img alt="Rdux Kernel" width="534" src="https://raw.githubusercontent.com/danimesq/RduxOS.github.io/feat/rdux-kernel-logo/assets/RduxKernel_logo.svg">
 </p>
 
 This repository is the **Build System** for Redox OS. It owns build orchestration, recipes, packages, and operating-system integration, not the source implementation of every component referenced by those recipes.
