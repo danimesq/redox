@@ -72,6 +72,10 @@ See [Redox in Action](https://www.redox-os.org/screens/) for photos and videos.
 
 <img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/cosmic-edit-redox.png">
 <img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/image-viewer.png">
+
+
+> **Terminology note:** The final screenshot below is inherited from the upstream Redox OS project and contains the terms “master” and “slave”. This legacy terminology is not part of Rdux's intended terminology and will not be used in the final Rdux implementation.
+
 <img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/assets/raw/master/screenshots/Boot.png">
 
 
