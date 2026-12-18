@@ -2,7 +2,7 @@
 description = "Redox OS bootloader"
 
 [source]
-git = "https://gitlab.redox-os.org/redox-os/bootloader.git"
+git = "https://github.com/danimesq/bootloader.git"
 
 [build]
 template = "custom"
