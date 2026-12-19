@@ -1,5 +1,5 @@
 [source]
-git = "https://gitlab.redox-os.org/redox-os/orbital.git"
+git = "https://github.com/redox-os/orbital.git"
 
 [build]
 template = "cargo"
