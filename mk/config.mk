@@ -102,7 +102,7 @@ endif
 ifeq ($(REPO_DEBUG),1)
 	export COOKBOOK_NOSTRIP=true
 	export COOKBOOK_DEBUG=true
-#TODO: https://gitlab.redox-os.org/redox-os/relibc/-/issues/226
+# TODO: relibc issue 226 is an upstream issue not mirrored in danimesq/relibc.
 #	export PROFILE=debug
 #	export RUSTCFLAGS="-Cdebuginfo=2"
 endif

@@ -20,15 +20,18 @@ Redox _is not_ just a kernel, it's a **full-featured operating system**, providi
 
 ## Component and Repository Ownership
 
-Use the repository that owns the implementation, not the repository whose build recipe happens to reference it:
+Use the repository that owns the implementation, not the repository whose build recipe happens to reference it. This fork uses the `danimesq` repositories for components maintained there:
 
-- **Kernel-space functionality:** [redox-os/kernel](https://github.com/redox-os/kernel).
-- **Userspace system components and device drivers:** [redox-os/base](https://github.com/redox-os/base), with driver sources under [base/drivers/](https://github.com/redox-os/base/tree/main/drivers).
-- **Build system, recipes, packages, and integration:** this repository, [redox-os/redox](https://github.com/redox-os/redox).
+- **Kernel-space functionality:** [danimesq/kernel](https://github.com/danimesq/kernel).
+- **Userspace system components and device drivers:** [danimesq/base](https://github.com/danimesq/base), with driver sources under [base/drivers/](https://github.com/danimesq/base/tree/main/drivers).
+- **RedoxFS:** [danimesq/redoxfs](https://github.com/danimesq/redoxfs).
+- **C/POSIX runtime:** [danimesq/relibc](https://github.com/danimesq/relibc).
+- **Bootloader:** [danimesq/bootloader](https://github.com/danimesq/bootloader).
+- **Build system, recipes, packages, and integration:** this repository, [danimesq/redox](https://github.com/danimesq/redox).
 
-The `drivers/` directory is part of `redox-os/base`; it is not a standalone Git repository. The former standalone `redox-os/drivers` repository is archived and must not be treated as the current source for driver development.
+The `drivers/` directory is part of `danimesq/base`; it is not a standalone Git repository. The former standalone `redox-os/drivers` repository is archived and must not be treated as the current source for driver development.
 
-For a new userspace hardware driver, implement it in `redox-os/base/drivers/`. Update recipes or integration in this repository only as needed. For kernel-space changes, use `redox-os/kernel`.
+For a new userspace hardware driver, implement it in `danimesq/base/drivers/`. Update recipes or integration in this repository only as needed. For kernel-space changes, use `danimesq/kernel`.
 
 ## More Links
 
@@ -44,41 +47,41 @@ For a new userspace hardware driver, implement it in `redox-os/base/drivers/`. U
 
 ## Ecosystem
 
-The core repositories used by this fork are maintained under the `danimesq` GitHub account:
+The components maintained in this fork use the `danimesq` repositories. Components without a `danimesq` fork are linked to their upstream GitHub mirrors instead of GitLab:
 
-| Essential Repositories                                                               | Maintainer
-|-------------------------------------------------------------------------------------------------------------|---------------------------
-| [Kernel](https://github.com/danimesq/kernel)                                                               | **@danimesq**
-| [Base (essential system components and drivers)](https://github.com/danimesq/base)                             | **@danimesq**
-| [RedoxFS (default filesystem)](https://github.com/danimesq/redoxfs)                                          | **@danimesq**
-| [relibc (C POSIX library written in Rust)](https://github.com/danimesq/relibc)                               | **@danimesq**
-| [Ion (defauilt shell)](https://gitlab.redox-os.org/redox-os/ion)                                            | **@jackpot51**
-| [Termion (terminal library)](https://gitlab.redox-os.org/redox-os/termion)                                  | **@jackpot51**
-| [pkgutils (current package manager)](https://gitlab.redox-os.org/redox-os/pkgutils)                         | **@jackpot51**
-| [Orbital (display server and window manager)](https://gitlab.redox-os.org/redox-os/orbital)                 | **@jackpot51**
-| [Bootloader](https://github.com/danimesq/bootloader)                                                        | **@danimesq**
-| This repo - the root of the Build System                                                                    | **@danimesq**
-| [Redoxer (tool for easy Redox development on Linux)](https://gitlab.redox-os.org/redox-os/redoxer)          | **@jackpot51**
-| [The Redox Book](https://gitlab.redox-os.org/redox-os/book)                                                 | **@jackpot51** **@hatred_45**
-| [Website](https://gitlab.redox-os.org/redox-os/website)                                                     | **@jackpot51** **@hatred_45**
+| Essential Repositories | Maintainer |
+|---|---|
+| [Kernel](https://github.com/danimesq/kernel) | **@danimesq** |
+| [Base (essential system components and drivers)](https://github.com/danimesq/base) | **@danimesq** |
+| [RedoxFS (default filesystem)](https://github.com/danimesq/redoxfs) | **@danimesq** |
+| [relibc (C POSIX library written in Rust)](https://github.com/danimesq/relibc) | **@danimesq** |
+| [Ion (default shell)](https://github.com/redox-os/ion) | **@jackpot51** |
+| [Termion (terminal library)](https://github.com/redox-os/termion) | **@jackpot51** |
+| [pkgutils (current package manager)](https://github.com/redox-os/pkgutils) | **@jackpot51** |
+| [Orbital (display server and window manager)](https://github.com/redox-os/orbital) | **@jackpot51** |
+| [Bootloader](https://github.com/danimesq/bootloader) | **@danimesq** |
+| [Redoxer (development and test tool)](https://github.com/danimesq/redoxer) | **@danimesq** |
+| This repo - the root of the Build System | **@danimesq** |
+| [The Redox Book](https://github.com/redox-os/book) | **@jackpot51** **@hatred_45** |
+| [Website](https://github.com/redox-os/website) | **@jackpot51** **@hatred_45** |
 
 ## What it looks like
 
 See [Redox in Action](https://www.redox-os.org/screens/) for photos and videos.
 
-<img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/orbital-visual.png">
-<img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/cosmic-programs.png">
-<img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/cosmic-term-screenfetch.png">
+<img alt="Redox" height="150" src="https://raw.githubusercontent.com/redox-os/website/master/static/img/screenshot/orbital-visual.png">
+<img alt="Redox" height="150" src="https://raw.githubusercontent.com/redox-os/website/master/static/img/screenshot/cosmic-programs.png">
+<img alt="Redox" height="150" src="https://raw.githubusercontent.com/redox-os/website/master/static/img/screenshot/cosmic-term-screenfetch.png">
 
-<img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/cosmic-edit-redox.png">
-<img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/website/-/raw/master/static/img/screenshot/image-viewer.png">
+<img alt="Redox" height="150" src="https://raw.githubusercontent.com/redox-os/website/master/static/img/screenshot/cosmic-edit-redox.png">
+<img alt="Redox" height="150" src="https://raw.githubusercontent.com/redox-os/website/master/static/img/screenshot/image-viewer.png">
 
 
 > **Terminology note:** The final screenshot below is inherited from the upstream Redox OS project and contains the terms “master” and “slave”. This legacy terminology is not part of Rdux's intended terminology and will not be used in the final Rdux implementation.
 
-<img alt="Redox" height="150" src="https://gitlab.redox-os.org/redox-os/assets/raw/master/screenshots/Boot.png">
+<img alt="Redox" height="150" src="https://raw.githubusercontent.com/redox-os/assets/master/screenshots/Boot.png">
 
 
 ## Security hardening
 
-See the [security hardening mindset](./docs/SECURITY-HARDENING-MINDSET.md) for repository-specific threat modeling, secure engineering rules, review checklists, and evidence requirements. This is an engineering policy, not a security certification.
+See the [security hardening mindset](./docs/SECURITY-HARDENING-MINDSET.md) for repository-specific threat modeling, secure engineering rules, review checklists, and evidence requirements.
