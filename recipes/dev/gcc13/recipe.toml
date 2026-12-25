@@ -62,8 +62,8 @@ COOKBOOK_CONFIGURE_FLAGS+=(
 fi
 
 if [ "${CROSS_GNU_TARGET}" = "armv7-unknown-redox" ]; then
-# Match the ARMv7 Redox Rust target and relibc ABI: AAPCS32 hard-float,
-# ARMv7-A, VFPv3-D16 baseline (safe on the H3 Cortex-A7).
+# Match the ARMv7 Redox Rust target and relibc ABI: AAPCS32 hard-float
+# with Cortex-A7 VFPv4/NEON.
 COOKBOOK_CONFIGURE_FLAGS+=(
     --with-arch=armv7-a
     --with-fpu=neon-vfpv4
@@ -71,23 +71,7 @@ COOKBOOK_CONFIGURE_FLAGS+=(
 )
 fi
 
-if [ "${CROSS_GNU_TARGET}" = "armv7-unknown-redox" ]; then
-# Match the ARMv7 Redox Rust target and relibc ABI: AAPCS32 hard-float,
-# ARMv7-A, VFPv3-D16 baseline (safe on the H3 Cortex-A7).
-COOKBOOK_CONFIGURE_FLAGS+=(
-    --with-arch=armv7-a
-    --with-fpu=neon-vfpv4
-    --with-float=hard
-)
-fi
 
-if [ "${CROSS_GNU_TARGET}" = "armv7-unknown-redox" ]; then
-COOKBOOK_CONFIGURE_FLAGS+=(
-    --with-arch=armv7-a
-    --with-fpu=neon-vfpv4
-    --with-float=hard
-)
-fi
 
 if [ "${CROSS_GNU_TARGET}" != "i586-unknown-redox" ]; then
 COOKBOOK_CONFIGURE_FLAGS+=(
