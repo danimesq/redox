@@ -3,6 +3,7 @@ description = "Redox POSIX/C Standard Library"
 
 [source]
 git = "https://github.com/danimesq/relibc.git"
+branch = "armv7/redox-rt-hardfloat-and-user-headers-20261225"
 
 [build]
 template = "custom"
