@@ -61,13 +61,16 @@ The libc work is a stack rather than a single compiler-flags PR:
 - [relibc PR #6](https://github.com/danimesq/relibc/pull/6) is stacked on
   PR #3. It derives a temporary Redox target from Rust's
   `armv7-unknown-linux-gnueabihf` specification, aligns C flags, and adds
-  generated AArch32 `sys/user.h` declarations. Its first full hard-float
-  cross-check passed in [GitHub Actions run #193](https://github.com/danimesq/relibc/actions/runs/51805358521):
+  generated AArch32 `sys/user.h` declarations. Its complete hard-float
+  cross-check passed in [GitHub Actions run #193](https://github.com/danimesq/relibc/actions/runs/51805358521)
+  and passed again with the Redox LLVM triple in
+  [run #199](https://github.com/danimesq/relibc/actions/runs/51805991191):
   `redox-rt` check, production `relibc` check, static `librelibc.a` build,
   cbindgen header generation, ARM C layout checks and formatting all passed.
-  A subsequent head-only correction makes `u_fp0` an opaque `void *`;
-  run #195 is revalidating that exact head. This is cross-build evidence, not
-  an H3 guest runtime test.
+  The latest head adds full `struct user` size/offset assertions and corrects
+  `u_ar0` to its ARM UAPI address-sized integer type; run #202 is validating
+  those added assertions. These are cross-build results, not an H3 guest
+  runtime test.
 
 The initial AArch32 runtime code has a significant limitation: its signal
 entry assembly is still a stub. POSIX signal delivery is not complete. The
