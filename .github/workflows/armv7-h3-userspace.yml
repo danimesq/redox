@@ -210,6 +210,8 @@ jobs:
           test -x "$gpu_driver"
           test -x "$base_target/build/initfs/bin/drawbench"
           test -f "$base_target/build/initfs/lib/init.d/50_armv7-gfx-smoke.service"
+          grep -Fq '50_armv7-gfx-smoke.service' \
+            "$base_target/build/initfs/lib/init.d/90_initfs.target"
           test -n "$initfs_image"
           test -s "$initfs_image"
           printf 'VirtIO-GPU driver: %s\n' "$gpu_driver" \
