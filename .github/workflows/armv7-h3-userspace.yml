@@ -110,7 +110,7 @@ jobs:
           python3 "$script" "$fixture"
 
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/bfd/config.bfd")" -eq 1
-          test "$(grep -Fc 'arm-*-redox*) fmt=elf em=armeabi ;;' "$fixture/gas/configure.tgt")" -eq 1
+          test "$(grep -Fc 'armv7-*-redox*) fmt=elf em=armeabi ;;' "$fixture/gas/configure.tgt")" -eq 1
           test "$(grep -Fc 'armv7-*-redox*) targ_emul=armelf ;;' "$fixture/ld/configure.tgt")" -eq 1
 
       - name: Install the repository-pinned Rust toolchain
