@@ -159,8 +159,9 @@ The workflow verifies the PCI driver table entry `1AF4:1050`, the packaged
 `virtio-gpud`, the smoke binary and service, and the resulting InitFS. It
 then builds the full package rootfs, boots the production ARMv7 kernel and
 loader in QEMU `virt`, checks exact framebuffer colours through QMP
-`screendump`, and waits for Orbital's display-open marker before a second
-scanout capture. The guest receives two independent copies of the same
+`screendump`, and waits for `ORBITAL_FIRST_FRAME_SUBMITTED`, which is emitted after a real
+window exists and Orbital's compositor redraw has run, before the second
+scanout capture. The earlier display-open marker is diagnostic only. The guest receives two independent copies of the same
 RedoxFS image: a VirtIO-MMIO boot disk for the loader and a modern PCI
 VirtIO-blk disk (`1AF4:1042`) for the userspace `virtio-blkd` driver. In the
 opt-in InitFS, pcid-spawner waits for the `disk.*` scheme and the rootfs unit
