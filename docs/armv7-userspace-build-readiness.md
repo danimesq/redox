@@ -149,7 +149,7 @@ is still pending.
 ## 🌈 Deterministic graphics test integration
 
 The ARMv7 Base recipe is pinned to
-`danimesq/base` revision `d8c3d21f99be2a77dcb4ccab90eeb5da46cb09a0`
+`danimesq/base` revision `ba597dd2ce8fd5d6c1f49444820b9ad23fa6f730`
 (the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
 That revision includes an opt-in `drawbench --smoke` mode that paints eight
 ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
@@ -160,9 +160,17 @@ The workflow verifies the PCI driver table entry `1AF4:1050`, the packaged
 then builds the full package rootfs, boots the production ARMv7 kernel and
 loader in QEMU `virt`, checks exact framebuffer colours through QMP
 `screendump`, and waits for Orbital's display-open marker before a second
-scanout capture. This proves a generic VirtIO-GPU/KMS path if it passes. It
-does not emulate H3 DE2, TCON, HDMI controller or PHY. Those still require a
-separate H3 QEMU device model and real Orange Pi One acceptance.
+scanout capture. The guest receives two independent copies of the same
+RedoxFS image: a VirtIO-MMIO boot disk for the loader and a modern PCI
+VirtIO-blk disk (`1AF4:1042`) for the userspace `virtio-blkd` driver. In the
+opt-in InitFS, pcid-spawner waits for the `disk.*` scheme and the rootfs unit
+requires that oneshot to finish before scanning for the filesystem UUID.
+The Orbital screenshot must differ from the earlier colour-bar pattern, so a
+stale framebuffer cannot satisfy the compositor gate.
+
+This proves a generic VirtIO-GPU/KMS path if it passes. It does not emulate H3
+DE2, TCON, HDMI controller or PHY. Those still require a separate H3 QEMU
+device model and real Orange Pi One acceptance.
 ## 🌈 Remaining acceptance gates
 
 1. Complete and test the AArch32 signal save/restore trampoline.
