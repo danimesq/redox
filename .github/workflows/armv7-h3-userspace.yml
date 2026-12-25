@@ -163,8 +163,14 @@ jobs:
             | tee armv7-virtio-gpu-summary.txt
           printf 'Production initfs: %s\n' "$initfs_image" \
             | tee -a armv7-virtio-gpu-summary.txt
-          printf 'The pinned base initfs driver table must declare 1AF4:1050.\n' \
+          driver_table="$(find recipes/core/base -type f \
+            -path '*/drivers/initfs.toml' -print -quit)"
+          test -n "$driver_table"
+          grep -q 'device = 0x1050' "$driver_table"
+          grep -q 'virtio-gpud' "$driver_table"
+          printf 'PCI initfs table: %s\n' "$driver_table" \
             | tee -a armv7-virtio-gpu-summary.txt
+          sha256sum "$initfs_image" | tee -a armv7-virtio-gpu-summary.txt
 
       - name: Upload build evidence
         if: always()
