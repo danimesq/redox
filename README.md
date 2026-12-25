@@ -58,7 +58,7 @@ The components maintained in this fork use the `danimesq` repositories. Componen
 | [Ion (default shell)](https://github.com/redox-os/ion) | **@jackpot51** |
 | [Termion (terminal library)](https://github.com/redox-os/termion) | **@jackpot51** |
 | [pkgutils (current package manager)](https://github.com/redox-os/pkgutils) | **@jackpot51** |
-| [Orbital (display server and window manager)](https://github.com/redox-os/orbital) | **@jackpot51** |
+| [Orbital (display server and window manager)](https://github.com/danimesq/orbital) | **@danimesq** |
 | [Bootloader](https://github.com/danimesq/bootloader) | **@danimesq** |
 | [Redoxer (development and test tool)](https://github.com/danimesq/redoxer) | **@danimesq** |
 | This repo - the root of the Build System | **@danimesq** |
