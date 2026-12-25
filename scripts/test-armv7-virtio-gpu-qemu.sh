@@ -182,7 +182,7 @@ PY
 # rootfs transition while the host captures its deterministic colour bars.
 wait_for_marker "ARMV7: VIRTIO_GPU_SMOKE FRAME_SUBMITTED 1280x720" "$QEMU_TIMEOUT"
 capture_qmp "$SCREENSHOT"
-read_ppm "$SCREENSHOT" | python3 -c '
+read_ppm "$SCREENSHOT" | tee "$ROOT_DIR/initial-scanout.rgb" | python3 -c '
 import sys
 pixels=sys.stdin.buffer.read()
 width,height=1280,720
@@ -212,22 +212,32 @@ echo "PASS: production ARMv7 kernel, InitFS, PCID, virtio-gpud and deterministic
 # full rootfs and starts Orbital with Ion as its VT1 login command.
 wait_for_marker "ARMV7: ORBITAL_DISPLAY_OPENED" 120
 capture_qmp "$ORBITAL_SCREENSHOT"
-read_ppm "$ORBITAL_SCREENSHOT" | python3 -c '
+read_ppm "$ORBITAL_SCREENSHOT" | FIRST_RGB="$ROOT_DIR/initial-scanout.rgb" python3 -c '
+import os
 import sys
 pixels=sys.stdin.buffer.read()
+previous=open(os.environ["FIRST_RGB"],"rb").read()
 width,height=1280,720
 samples=[]
+changed=0
 for y in range(20,height,40):
     for x in range(20,width,40):
         off=(y*width+x)*3
-        samples.append(tuple(pixels[off:off+3]))
+        current=tuple(pixels[off:off+3])
+        prior=tuple(previous[off:off+3])
+        samples.append(current)
+        changed += current != prior
 unique=len(set(samples))
 nonblack=sum(pixel!=(0,0,0) for pixel in samples)
-if nonblack<10 or unique<2:
-    raise SystemExit(f"Orbital produced no visible scene: nonblack={nonblack}, unique={unique}")
+if nonblack<10 or unique<3 or changed<20:
+    raise SystemExit(
+        f"Orbital scanout did not replace the KMS test pattern: "
+        f"nonblack={nonblack}, unique={unique}, changed={changed}"
+    )
 print("ORBITAL_QMP_CAPTURE_PASS")
 print(f"resolution={width}x{height}")
 print(f"sampled_unique_colours={unique}")
 print(f"nonblack_samples={nonblack}/{len(samples)}")
+print(f"changed_samples_vs_initfs_pattern={changed}/{len(samples)}")
 '
 echo "PASS: Orbital opened the KMS display and produced visible scanout under QEMU."
