@@ -127,13 +127,28 @@ The integrated GitHub Actions workflow
 performs the source-built prefix, ELF hard-float checks, minimal package
 compilation and Orbital ELF verification.
 
-The first failure was the missing `ARCH=armv7` QEMU machine selection.
-The branch now selects QEMU's H3 `orangepi-pc` model. The next source build
-found that the Cookbook helper requires Autoconf 2.69 while Ubuntu supplied
-2.71. The workflow now builds checksum-pinned Autoconf 2.69 locally; the
-latest long-running prefix attempt passed the dependency and Autoconf setup
-steps and entered the complete source-built prefix stage. It has not yet
-passed the ABI or package steps, so no full-prefix success is claimed.
+The earlier QEMU machine-selection and Autoconf 2.69 blockers are corrected.
+Run [`51848775664`](https://github.com/danimesq/redox/actions/runs/51848775664)
+then passed checkout, runner syntax validation, dependencies, pinned Autoconf,
+the Binutils fixture, and the pinned Rust toolchain, but failed during the
+source-built prefix at the Binutils target-registration hook.
+
+The failure was reproduced against the exact Cookbook source revision
+`6b9878dc383725297a3ce162f70337c97a457ceb` from the pinned
+`redox-2.43.1` branch. Its `ld/configure.tgt` ARM EABI stanza contains
+additional RTEMS/Genode alternatives, so the previous regular expression
+did not match. The same source audit found two latent mapping errors:
+BFD's ARM vectors are `arm_elf32_le_vec` and `arm_elf32_be_vec`, and GAS
+normalizes `armv7` to `arm` before matching `generic_target`. The target
+patch and workflow fixture now reflect those real source semantics:
+BFD/LD match `armv7-*-redox*`, while GAS matches
+`arm-*-redox*`. The fixture also exercises the CPU normalization and
+asserts the real BFD vector names, in addition to idempotency.
+
+The corrected prefix has not yet been rebuilt. GCC hard-float, the Rust
+target, Relibc sysroot, the minimal package graph, Orbital ELF, InitFS,
+rootfs, and guest runtime remain unproven until their respective workflow
+steps complete successfully.
 
 The latest `/redox#4` workflow also extends the acceptance beyond cross-build:
 it opts into Base's deterministic VirtIO-GPU smoke, checks the driver/service

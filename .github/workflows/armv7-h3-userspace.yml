@@ -121,18 +121,26 @@ jobs:
 
           cat > "$fixture/bfd/config.bfd" <<'EOF'
           case "${targ}" in
+            arm-*-phoenix*)
+              ;;
             arm-*-kaos*)
               ;;
           esac
           EOF
           cat > "$fixture/gas/configure.tgt" <<'EOF'
-          case "${generic_target}" in
+          case ${generic_target} in
+            arm-*-phoenix*) fmt=elf ;;
             arm-*-elf) fmt=elf ;;
+            arm-*-eabi* | arm-*-rtems* | arm-*-genode*) fmt=elf em=armeabi ;;
+            arm-*-kaos*) fmt=elf ;;
           esac
           EOF
           cat > "$fixture/ld/configure.tgt" <<'EOF'
           case "${targ}" in
-            arm-*-elf | arm*-*-eabi*) targ_emul=armelf ;;
+            arm-*-phoenix*) targ_emul=armelf ;;
+            armeb-*-elf | armeb-*-eabi*) targ_emul=armelfb ;;
+            arm-*-elf | arm*-*-eabi* | arm-*-rtems* | arm-*-genode*) targ_emul=armelf ;;
+            arm-*-kaos*) targ_emul=armelf ;;
           esac
           EOF
 
@@ -141,8 +149,27 @@ jobs:
           python3 "$script" "$fixture"
 
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/bfd/config.bfd")" -eq 1
-          test "$(grep -Fc 'armv7-*-redox*) fmt=elf em=armeabi ;;' "$fixture/gas/configure.tgt")" -eq 1
+          grep -Fq 'targ_defvec=arm_elf32_le_vec' "$fixture/bfd/config.bfd"
+          grep -Fq 'targ_selvecs=arm_elf32_be_vec' "$fixture/bfd/config.bfd"
+          test "$(grep -Fc 'arm-*-redox*) fmt=elf em=armeabi ;;' "$fixture/gas/configure.tgt")" -eq 1
           test "$(grep -Fc 'armv7-*-redox*) targ_emul=armelf ;;' "$fixture/ld/configure.tgt")" -eq 1
+
+          # GAS matches the normalized CPU name, while BFD and LD match the triple.
+          cpu=armv7
+          case "$cpu" in
+            arm*) cpu_type=arm ;;
+            *) echo "unexpected ARMv7 GAS CPU normalization" >&2; exit 1 ;;
+          esac
+          generic_target="${cpu_type}-unknown-redox"
+          case "$generic_target" in
+            arm-*-redox*) ;;
+            *) echo "GAS Redox target did not match after CPU normalization" >&2; exit 1 ;;
+          esac
+          target=armv7-unknown-redox
+          case "$target" in
+            armv7-*-redox*) ;;
+            *) echo "BFD/LD ARMv7 Redox target did not match" >&2; exit 1 ;;
+          esac
 
       - name: Install the repository-pinned Rust toolchain
         run: |
