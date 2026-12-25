@@ -24,7 +24,11 @@ Redox Rust branch `redox-2026-05-24`. It sets:
 - LLVM enables the ARM backend when building the ARMv7 prefix.
 - GCC is configured for ARMv7-A, NEON/VFPv4 and hard-float.
 - `config/armv7/ci.toml` defines a minimal core + Orbital package graph,
-  including the `libxkbcommon` build dependency.
+  including the `libxkbcommon` build dependency. The generic bootloader recipe
+  is excluded because it only emits BIOS/UEFI images for other architectures;
+  the H3 production loader is built from `danimesq/bootloader`. Redoxer is a
+  host-side build tool and is validated separately, not installed into the
+  target userspace image.
 - Package CI includes `ARCH=armv7`.
 - The Orbital recipe fetches `https://github.com/danimesq/orbital.git`.
 - The README Ecosystem table already links Orbital to that maintained fork:
