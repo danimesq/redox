@@ -5,7 +5,7 @@
 HOST_ARCH?=$(shell uname -m)
 
 # Configuration
-## Architecture to build Redox for (aarch64, i586, or x86_64). Defaults to a host one
+## Architecture to build Redox for (x86, aarch64, riscv64gc, or armv7). Defaults to a host one
 ARCH?=$(HOST_ARCH)
 ## Sub-device type for aarch64 if needed
 BOARD?=
@@ -166,6 +166,9 @@ endif
 ifeq ($(ARCH),riscv64gc)
 	export TARGET=riscv64gc-unknown-redox
 	export GNU_TARGET=riscv64-unknown-redox
+else ifeq ($(ARCH),armv7)
+	export TARGET=armv7-unknown-redox
+	export GNU_TARGET=armv7-unknown-redox
 else
 	export TARGET=$(ARCH)-unknown-redox
 	export GNU_TARGET=$(ARCH)-unknown-redox
