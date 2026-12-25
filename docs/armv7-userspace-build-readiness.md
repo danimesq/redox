@@ -30,6 +30,14 @@ Redox Rust branch `redox-2026-05-24`. It sets `Arch::Arm`, 32-bit pointers,
   `armv7-target-support-20261224` branch from `danimesq/redoxer`.
 - The README Ecosystem table already links Orbital to
   `https://github.com/danimesq/orbital`.
+
+- The generic Redox QEMU build defaults now recognize `ARCH=armv7` and
+  select QEMU's `orangepi-pc` machine model (`qemu-system-arm`, Cortex-A7,
+  four cores, 1 GiB RAM and SD storage). QEMU models the H3 as Orange Pi PC,
+  not the physical Orange Pi One. This is useful for H3 CPU, interrupt,
+  SD/MMC and U-Boot bring-up; QEMU's Orange Pi PC model does not provide
+  HDMI/GPU/Display Engine output. The generic Redoxer BIOS/UEFI runner remains
+  explicitly unsupported for this target.
 - The relibc recipe is pointed at the hard-float/header integration branch
   `armv7/redox-rt-hardfloat-and-user-headers-20261225`, stacked on the
   initial AArch32 runtime work.
