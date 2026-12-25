@@ -117,7 +117,7 @@ def read_message():
             return message
         if "error" in message:
             raise RuntimeError(f"QMP error: {message['error']}")
-        # Ignore asynchronous QMP events and the greeting.
+        # Ignore asynchronous QMP events.
 
 def command(name, arguments=None):
     request = {"execute": name}
@@ -126,7 +126,9 @@ def command(name, arguments=None):
     sock.sendall((json.dumps(request) + "\r\n").encode())
     return read_message()
 
-read_message()  # greeting
+greeting_line = reader.readline()
+if not greeting_line or "QMP" not in json.loads(greeting_line):
+    raise RuntimeError("invalid QMP greeting")
 command("qmp_capabilities")
 command("screendump", {"filename": screenshot, "format": "ppm"})
 sock.close()
