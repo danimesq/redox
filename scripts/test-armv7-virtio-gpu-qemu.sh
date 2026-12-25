@@ -210,7 +210,7 @@ echo "PASS: production ARMv7 kernel, InitFS, PCID, virtio-gpud and deterministic
 
 # Phase 2: the InitFS oneshot exits after the capture window; Init mounts the
 # full rootfs and starts Orbital with Ion as its VT1 login command.
-wait_for_marker "ARMV7: ORBITAL_DISPLAY_OPENED" 120
+wait_for_marker "ARMV7: ORBITAL_FIRST_FRAME_SUBMITTED" 120
 capture_qmp "$ORBITAL_SCREENSHOT"
 read_ppm "$ORBITAL_SCREENSHOT" | FIRST_RGB="$ROOT_DIR/initial-scanout.rgb" python3 -c '
 import os
