@@ -67,11 +67,13 @@ small hand-written userspace smoke image. Required runtime observations:
 5. A small native Redox test client allocates a dumb buffer, draws four known
    color bars plus a one-pixel border and submits a page-flip/flush.
 6. The test reads back the guest-side framebuffer before submission and
-   validates the expected bytes/stride. It then captures the QEMU scanout
-   through a headless display backend or device-side test hook and compares
-   a normalized pixel hash against a checked-in golden result.
+   validates the expected bytes/stride. QEMU runs with a loopback VNC display
+   and a QMP socket; after a serial marker confirms the flush, CI sends QMP
+   `screendump` to create a PPM/PNG capture. The test decodes the image and
+   hashes normalized pixel bytes, not the PNG compression stream.
 7. Orbital opens the same display scheme, renders a fixed test scene and
-   reports successful mode-set, frame submission and shutdown.
+   reports successful mode-set, frame submission and shutdown. The CI
+   captures and compares a second golden image.
 
 Determinism controls:
 
@@ -170,6 +172,22 @@ The final Orange Pi One acceptance must test, on real hardware:
 
 Record the board revision, SoC variant, kernel/driver commit, monitor model,
 captured EDID, selected pixel clock and mode, and serial logs for each run.
+
+## Reference sources
+
+- [QEMU ARM virt machine](https://www.qemu.org/docs/master/system/arm/virt.html)
+  documents PCI/PCIe support and the generic virtual board model.
+- [QEMU VirtIO-GPU](https://www.qemu.org/docs/master/system/devices/virtio/virtio-gpu.html)
+  documents the 2D backend and the separate accelerated backends.
+- [QEMU QMP `screendump`](https://qemu.readthedocs.io/en/master/interop/qemu-qmp-ref.html)
+  is the deterministic framebuffer capture endpoint (when QEMU is built with
+  Pixman).
+- [Linux H3/H5 device tree](https://kernel.googlesource.com/pub/scm/linux/kernel/git/torvalds/linux.git/+/master/arch/arm/boot/dts/allwinner/sunxi-h3-h5.dtsi)
+  supplies the DE2/mixer/TCON/HDMI/PHY resources and graph endpoints.
+- [Linux sun8i DesignWare HDMI driver](https://github.com/torvalds/linux/blob/master/drivers/gpu/drm/sun4i/sun8i_dw_hdmi.c)
+  is a behavioural reference for the controller side.
+- [Allwinner H3 datasheet v1.2](https://linux-sunxi.org/images/4/4b/Allwinner_H3_Datasheet_V1.2.pdf)
+  documents the DE2.0 and HDMI 1.4 capability blocks.
 
 ## Acceptance gates
 
