@@ -1,19 +1,6 @@
 name: H3 ARMv7 userspace integration
 
 on:
-  push:
-    branches:
-      - armv7/userspace-build-preparation-20261224
-    paths:
-      - ".cargo/**"
-      - ".gitlab-ci.yml"
-      - "config/armv7/**"
-      - "mk/**"
-      - "recipes/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "rust-toolchain.toml"
-      - ".github/workflows/armv7-h3-userspace.yml"
   pull_request:
     branches:
       - main
