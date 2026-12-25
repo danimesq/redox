@@ -54,7 +54,7 @@ def main() -> None:
     insert_regex_before(
         gas,
         r"^([ \t]*)arm-\*-elf\).*fmt=elf.*;;",
-        "arm-*-redox*) fmt=elf em=armeabi ;;",
+        "armv7-*-redox*) fmt=elf em=armeabi ;;",
         "GAS ARM target",
     )
 
@@ -67,7 +67,7 @@ def main() -> None:
 
     checks = {
         bfd: "armv7-*-redox*)",
-        gas: "arm-*-redox*)",
+        gas: "armv7-*-redox*)",
         ld: "armv7-*-redox*)",
     }
     for path, expected in checks.items():
