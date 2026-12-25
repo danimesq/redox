@@ -127,17 +127,42 @@ The integrated GitHub Actions workflow
 performs the source-built prefix, ELF hard-float checks, minimal package
 compilation and Orbital ELF verification.
 
-The first failure was the missing `ARCH=armv7` QEMU machine selection. The
-branch now selects QEMU's H3 `orangepi-pc` model. The next run got through
-source checkout and toolchain setup, then failed while regenerating GCC's
-`c++tools/configure.ac`: the Cookbook helper requires Autoconf 2.69, but the
-Ubuntu runner supplied 2.71 and the helper consequently invoked an empty
-`COOKBOOK_AUTORECONF`. The workflow now builds a checksum-pinned Autoconf
-2.69 under a local runner prefix and checks its version before the actual
-prefix build. The current rerun must still prove the later toolchain and
-package steps; no full-prefix success is claimed yet.
+The first failure was the missing `ARCH=armv7` QEMU machine selection.
+The branch now selects QEMU's H3 `orangepi-pc` model. The next source build
+found that the Cookbook helper requires Autoconf 2.69 while Ubuntu supplied
+2.71. The workflow now builds checksum-pinned Autoconf 2.69 locally; the
+latest long-running prefix attempt passed the dependency and Autoconf setup
+steps and entered the complete source-built prefix stage. It has not yet
+passed the ABI or package steps, so no full-prefix success is claimed.
+
+The latest `/redox#4` workflow also extends the acceptance beyond cross-build:
+it opts into Base's deterministic VirtIO-GPU smoke, checks the driver/service
+in InitFS, installs the complete rootfs, builds the paired production kernel
+and loader, then runs QEMU `virt` with PCI VirtIO-GPU and QMP pixel checks.
+The InitFS smoke emits a marker and holds the rootfs transition briefly;
+after its first capture, the rootfs starts Orbital on VT1 with Ion, emits a
+second marker after `Orbital::open_display`, and CI captures Orbital's
+scanout separately. This code path is committed but its QEMU runtime result
+is still pending.
 
 
+## 🌈 Deterministic graphics test integration
+
+The ARMv7 Base recipe is pinned to
+`danimesq/base` revision `d8c3d21f99be2a77dcb4ccab90eeb5da46cb09a0`
+(the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
+That revision includes an opt-in `drawbench --smoke` mode that paints eight
+ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
+The standard Base image is unchanged unless `ARMV7_GFX_SMOKE=1` is passed.
+
+The workflow verifies the PCI driver table entry `1AF4:1050`, the packaged
+`virtio-gpud`, the smoke binary and service, and the resulting InitFS. It
+then builds the full package rootfs, boots the production ARMv7 kernel and
+loader in QEMU `virt`, checks exact framebuffer colours through QMP
+`screendump`, and waits for Orbital's display-open marker before a second
+scanout capture. This proves a generic VirtIO-GPU/KMS path if it passes. It
+does not emulate H3 DE2, TCON, HDMI controller or PHY. Those still require a
+separate H3 QEMU device model and real Orange Pi One acceptance.
 ## 🌈 Remaining acceptance gates
 
 1. Complete and test the AArch32 signal save/restore trampoline.
