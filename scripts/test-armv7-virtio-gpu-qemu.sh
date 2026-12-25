@@ -21,7 +21,8 @@ ORBITAL_SCREENSHOT=${SCREENSHOT%.ppm}-orbital.ppm
 QEMU=${QEMU:-qemu-system-arm}
 QEMU_TIMEOUT=${QEMU_TIMEOUT:-180}
 QMP_SOCKET=${QMP_SOCKET:-$(dirname "$QEMU_LOG")/virtio-gpu-qmp.sock}
-DISK_IMAGE=${DISK_IMAGE:-$(dirname "$QEMU_LOG")/virtio-gpu-redoxfs.img}
+DISK_IMAGE=${DISK_IMAGE:-$(dirname "$QEMU_LOG")/virtio-gpu-boot-redoxfs.img}
+ROOTFS_DISK_IMAGE=${ROOTFS_DISK_IMAGE:-$(dirname "$QEMU_LOG")/virtio-gpu-pci-rootfs.img}
 ROOT_DIR=$(mktemp -d)
 QEMU_PID=
 
@@ -43,7 +44,7 @@ command -v "$REDOXFS_AR" >/dev/null
 command -v python3 >/dev/null
 
 mkdir -p "$(dirname "$QEMU_LOG")" "$(dirname "$SCREENSHOT")"
-rm -f "$QMP_SOCKET" "$DISK_IMAGE" "$SCREENSHOT" "$ORBITAL_SCREENSHOT"
+rm -f "$QMP_SOCKET" "$DISK_IMAGE" "$ROOTFS_DISK_IMAGE" "$SCREENSHOT" "$ORBITAL_SCREENSHOT"
 cp -a "$ROOTFS_DIR/." "$ROOT_DIR/"
 mkdir -p "$ROOT_DIR/usr/lib/boot"
 cp "$KERNEL_ELF" "$ROOT_DIR/usr/lib/boot/kernel"
@@ -54,6 +55,14 @@ cp "$INITFS_IMAGE" "$ROOT_DIR/usr/lib/boot/initfs"
 truncate -s 1G "$DISK_IMAGE"
 "$REDOXFS_AR" "$DISK_IMAGE" "$ROOT_DIR"
 
+# The production loader reads the first image through VirtIO-MMIO. After
+# handoff, userspace redoxfs discovers /scheme/disk.* devices; Base's
+# virtio-blkd driver is PCI-only. Give it an identical, independent backing
+# image to avoid two device models concurrently opening one block backend.
+cp --reflink=auto "$DISK_IMAGE" "$ROOTFS_DISK_IMAGE"
+cmp -s "$DISK_IMAGE" "$ROOTFS_DISK_IMAGE"
+sha256sum "$DISK_IMAGE" "$ROOTFS_DISK_IMAGE" | tee "${QEMU_LOG%.log}-disk-images.sha256"
+
 # Keep VirtIO-GPU on its 2D EDID path. No Virgl/Venus or host GPU is involved.
 timeout --kill-after=5s "${QEMU_TIMEOUT}s" "$QEMU" \
     -machine virt,secure=off,virtualization=off,highmem=off \
@@ -62,8 +71,10 @@ timeout --kill-after=5s "${QEMU_TIMEOUT}s" "$QEMU" \
     -display "vnc=127.0.0.1:1" -vga none -monitor none \
     -qmp "unix:$QMP_SOCKET,server=on,wait=off" \
     -serial "file:$QEMU_LOG" -no-reboot -no-shutdown \
-    -drive if=none,format=raw,file="$DISK_IMAGE",id=redoxfs \
-    -device virtio-blk-device,drive=redoxfs \
+    -drive if=none,format=raw,file="$DISK_IMAGE",id=boot-redoxfs \
+    -device virtio-blk-device,drive=boot-redoxfs \
+    -drive if=none,format=raw,file="$ROOTFS_DISK_IMAGE",id=root-redoxfs \
+    -device virtio-blk-pci,disable-legacy=on,drive=root-redoxfs \
     -device virtio-gpu-pci,max_outputs=1,xres=1280,yres=720,edid=on \
     -device loader,file="$BOOTLOADER_ELF",cpu-num=0 &
 QEMU_PID=$!
