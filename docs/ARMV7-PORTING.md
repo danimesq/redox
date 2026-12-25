@@ -27,8 +27,8 @@ work, not completed support.
 | acid | [danimesq/acid](https://github.com/danimesq/acid) | General-purpose Redox test suite | Review architecture-gated tests and establish AArch32 test coverage under QEMU and hardware. |
 | orbterm | [danimesq/orbterm](https://github.com/danimesq/orbterm) | Graphical Orbital terminal | Validate the event, terminal, rendering, font, and input paths on AArch32. |
 | ring | [danimesq/ring](https://github.com/danimesq/ring) | Cryptographic primitives | ARM/ARMv7 assembly sources exist; the Redox cross-build and runtime crypto tests still need validation. |
-| orbdata | [danimesq/orbdata](https://github.com/danimesq/orbdata) | Fonts, icons, and desktop artwork | No CPU-specific code port is identified; resource packaging, submodule revision, paths, and display scaling need validation. |
-| assets | [danimesq/assets](https://github.com/danimesq/assets) | Redox logo and icon artwork | Architecture-independent SVG/PNG artwork; validate packaging and rendering. The R-with-orbitals SVG is present here, while the launcher start icon is supplied by orbdata. |
+| orbdata | [danimesq/orbdata](https://github.com/danimesq/orbdata) | Fonts, icons, and desktop artwork | No CPU-specific code port; validate packaging, submodule revision, paths, and display scaling. The launcher start-button artwork is now `usr/share/icons/places/start-here.svg`. |
+| assets | [danimesq/assets](https://github.com/danimesq/assets) | Redox/Rdux logo and icon artwork | Architecture-independent artwork; the historical `vectorized_r_logo.svg` path now contains the Rdux Dux mascot, also packaged for the OrbUtils start button. |
 | orbtk-assets | [danimesq/orbtk-assets](https://github.com/danimesq/orbtk-assets) | OrbTk logo and screenshots | No AArch32 code port; validate resource use and confirm provenance/license before redistribution. |
 
 ## Related repositories already in the bring-up
