@@ -18,8 +18,10 @@ Do not treat either result as proof of the other.
 
 ## Existing Redox graphics pieces
 
-The pinned `danimesq/base` main revision used by Orbital,
-`4e9c7c4b7eff2a4b2637b94a599b75feda662527`, already contains:
+The Base revision pinned by the ARMv7 recipe,
+`d8c3d21f99be2a77dcb4ccab90eeb5da46cb09a0` (the head of
+[danimesq/base#15](https://github.com/danimesq/base/pull/15)), contains the
+following existing production pieces plus the new opt-in smoke test:
 
 - `drivers/pcid` and `pcid-spawner` for PCI enumeration and driver startup.
 - `drivers/virtio-core` for the PCI VirtIO transport and split virtqueues.
@@ -64,16 +66,19 @@ small hand-written userspace smoke image. Required runtime observations:
    a different host-window size. QEMU 11 also supports a per-output
    `outputs` configuration; the initial lane should use the older root
    `xres/yres` properties for compatibility with the pinned CI QEMU.
-5. A small native Redox test client allocates a dumb buffer, draws four known
-   color bars plus a one-pixel border and submits a page-flip/flush.
-6. The test reads back the guest-side framebuffer before submission and
-   validates the expected bytes/stride. QEMU runs with a loopback VNC display
-   and a QMP socket; after a serial marker confirms the flush, CI sends QMP
-   `screendump` to create a PPM/PNG capture. The test decodes the image and
-   hashes normalized pixel bytes, not the PNG compression stream.
-7. Orbital opens the same display scheme, renders a fixed test scene and
-   reports successful mode-set, frame submission and shutdown. The CI
-   captures and compares a second golden image.
+5. The opt-in Base `drawbench --smoke` service allocates an ARGB8888 dumb
+   buffer, paints eight fixed colour bars and an 8-pixel black border, then
+   submits the full-frame damage through the same inputd VT consumer and KMS
+   scheme used by the desktop.
+6. Its InitFS unit is a blocking oneshot with a bounded 15-second capture
+   window. CI waits for the serial submission marker, uses QMP
+   `screendump` to save a raw PPM, and checks the exact RGB sample at the
+   centre of each bar plus the four border corners. Only after the smoke
+   service exits does Init continue to the rootfs.
+7. The rootfs then starts Orbital on VT1 with Ion as its login command.
+   Orbital emits a serial marker only after `Orbital::open_display` succeeds.
+   CI waits for that marker, captures a second PPM and verifies the display
+   contains a non-empty, non-uniform rendered scene.
 
 Determinism controls:
 
@@ -84,7 +89,10 @@ Determinism controls:
   vhost-user GPU, host OpenGL, or host Vulkan for the required CI gate.
 - Pin the resolution, pixel format, stride, EDID bytes, cursor state and
   test-scene content.
-- Use virtual-clock frame events and bounded timeouts, not wall-clock sleeps.
+- Keep the pixel pattern and QMP samples independent of the host GPU and
+  window system. The smoke hold is a bounded service handoff window; the
+  acceptance itself is driven by serial markers and QMP commands rather than
+  arbitrary frame-rate sleeps.
 - Normalize or mask pixels that are explicitly undefined by the protocol;
   keep the expected image hash and test inputs in the repository.
 - Keep a separate optional accelerated-3D lane. It must never gate the
@@ -189,13 +197,34 @@ captured EDID, selected pixel clock and mode, and serial logs for each run.
 - [Allwinner H3 datasheet v1.2](https://linux-sunxi.org/images/4/4b/Allwinner_H3_Datasheet_V1.2.pdf)
   documents the DE2.0 and HDMI 1.4 capability blocks.
 
+## Current QEMU acceptance implementation
+
+The /redox branch now contains
+scripts/test-armv7-virtio-gpu-qemu.sh and calls it after building the source
+prefix, full minimal rootfs, production ARMv7 kernel and production loader.
+The script performs two sequential captures:
+
+- InitFS marker VIRTIO_GPU_SMOKE FRAME_SUBMITTED 1280x720: exact colour-bar
+  and black-border checks.
+- Rootfs marker ORBITAL_DISPLAY_OPENED: capture after Orbital has opened
+  its KMS display and started the Ion login command; require a visible,
+  non-uniform scene.
+
+The Base smoke unit is packaged only when ARMV7_GFX_SMOKE=1; standard Base
+images remain unchanged. The Base revision is pinned to the exact PR #15
+head, and the Orbital recipe installs its smoke session unit only for ARMv7.
+
+This acceptance path has been implemented but is **not yet green**. Compilation
+of the driver, initfs packaging, production boot and both QMP captures must
+all pass before GFX-1/GFX-2 can be marked accepted.
+
 ## Acceptance gates
 
 | Gate | Environment | Proof |
 | --- | --- | --- |
-| GFX-1 | QEMU virt + VirtIO-GPU 2D | PCI enumeration, driver spawn, KMS scheme, modes and framebuffer pattern |
-| GFX-2 | QEMU virt + full Orbital | fixed-scene rendering and stable scanout hash |
-| H3-1 | QEMU orangepi-pc | H3 DE2/TCON/HDMI register-model QTests and deterministic frame output |
+| GFX-1 | QEMU virt + VirtIO-GPU 2D | PCI enumeration, driver spawn, KMS scheme, 1280x720 mode and exact colour-bar/border capture |
+| GFX-2 | QEMU virt + full rootfs + Orbital | Orbital open marker and second visible scanout capture |
+| H3-1 | QEMU orangepi-pc + H3 display model | H3 DE2/TCON/HDMI register-model QTests and deterministic frame output |
 | H3-2 | QEMU orangepi-pc + Redox | actual H3 display driver, connector and Orbital path |
 | HW-1 | Orange Pi One | physical HPD/EDID/TMDS and monitor interoperability |
 
