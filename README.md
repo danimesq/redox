@@ -66,6 +66,8 @@ The repositories below identify the source locations used by this fork. Links in
 | Orbital desktop utilities | [danimesq/orbutils](https://github.com/danimesq/orbutils) | **@danimesq** |
 | Orbital terminal | [danimesq/orbterm](https://github.com/danimesq/orbterm) | **@danimesq** |
 | Desktop resources | [danimesq/orbdata](https://github.com/danimesq/orbdata) | **@danimesq** |
+| Redox logos and icon artwork | [danimesq/assets](https://github.com/danimesq/assets) | **@danimesq** |
+| OrbTk branding and screenshots | [danimesq/orbtk-assets](https://github.com/danimesq/orbtk-assets) | **@danimesq** |
 | Games | [danimesq/games](https://github.com/danimesq/games) | **@danimesq** |
 | Installer and image generation | [danimesq/installer](https://github.com/danimesq/installer) | **@danimesq** |
 | Rust compiler and standard library | [danimesq/rust](https://github.com/danimesq/rust) | **@danimesq** |
