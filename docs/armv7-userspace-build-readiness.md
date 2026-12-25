@@ -32,14 +32,23 @@ Redox Rust branch `redox-2026-05-24`. It sets:
 
 ## 🌈 Build commands
 
-Build the source toolchain and minimal package graph from the Redox build
-system checkout:
+The prefix target builds the source-based cross-toolchain (Rust/LLVM/GCC and
+the relibc sysroot). In the current state it is expected to stop when the
+relibc recipe reaches the missing AArch32 runtime described below:
+
+```sh
+PODMAN_BUILD=0 PREFIX_BINARY=0 make ARCH=armv7 prefix
+```
+
+Once the prefix is complete, this command resolves the configured package
+dependency graph. It does **not** compile the packages:
 
 ```sh
 PODMAN_BUILD=0 PREFIX_BINARY=0 make CONFIG_NAME=ci ARCH=armv7 repo-tree
 ```
 
-After the prefix exists, use its sysroot from Redoxer:
+After a working prefix exists, Redoxer can use its sysroot for a Cargo
+cross-compilation check:
 
 ```sh
 export TARGET=armv7-unknown-redox
@@ -67,7 +76,7 @@ userspace compile is the maintained `danimesq/relibc` fork:
   still need a full AAPCS32 audit.
 
 The companion relibc preparation is tracked in
-[relibc PR #1](https://github.com/danimesq/relibc/pull/1). That PR adds compiler
+[relibc PR #1](https://github.com/danimesq/relibc/pull/5). That PR adds compiler
 tool/ABI selection only; it does not pretend to implement the missing ARM
 runtime. Until the runtime module and headers exist, a full `relibc` package
 build is expected to fail.
