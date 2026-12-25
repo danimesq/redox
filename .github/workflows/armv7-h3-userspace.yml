@@ -7,6 +7,8 @@ on:
     paths:
       - ".cargo/**"
       - ".gitlab-ci.yml"
+      - "scripts/**"
+      - "docs/**"
       - "config/armv7/**"
       - "mk/**"
       - "recipes/**"
