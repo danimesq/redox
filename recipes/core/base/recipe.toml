@@ -3,7 +3,7 @@ description = "Essential system components and drivers for Redox"
 
 [source]
 git = "https://github.com/danimesq/base.git"
-rev = "661611f275aed9929aad9ee743faa6efbfdb3cdd"
+rev = "d8c3d21f99be2a77dcb4ccab90eeb5da46cb09a0"
 
 [build]
 template = "custom"
