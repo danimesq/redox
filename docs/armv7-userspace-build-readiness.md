@@ -68,9 +68,12 @@ The libc work is a stack rather than a single compiler-flags PR:
   `redox-rt` check, production `relibc` check, static `librelibc.a` build,
   cbindgen header generation, ARM C layout checks and formatting all passed.
   The latest head adds full `struct user` size/offset assertions and corrects
-  `u_ar0` to its ARM UAPI address-sized integer type; run #202 is validating
-  those added assertions. These are cross-build results, not an H3 guest
-  runtime test.
+  `u_ar0` to its ARM UAPI address-sized integer type; the exact PR head passed
+  all three jobs in [run #204](https://github.com/danimesq/relibc/actions/runs/51806355220).
+  The run includes AArch32 `redox-rt`, production Relibc `cargo check`, a
+  non-empty `librelibc.a`, generated ARM headers, C ABI assertions and TLS
+  layout regressions. These are cross-build results, not an H3 guest runtime
+  test.
 
 The initial AArch32 runtime code has a significant limitation: its signal
 entry assembly is still a stub. POSIX signal delivery is not complete. The
