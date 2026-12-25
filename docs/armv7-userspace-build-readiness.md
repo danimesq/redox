@@ -149,7 +149,7 @@ is still pending.
 ## 🌈 Deterministic graphics test integration
 
 The ARMv7 Base recipe is pinned to
-`danimesq/base` revision `ba597dd2ce8fd5d6c1f49444820b9ad23fa6f730`
+`danimesq/base` revision `d084ea2191c8e5c6ec54634772a37bd61d066494`
 (the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
 That revision includes an opt-in `drawbench --smoke` mode that paints eight
 ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
