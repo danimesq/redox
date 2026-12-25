@@ -224,6 +224,10 @@ jobs:
           test -f "$base_target/build/initfs/lib/init.d/50_armv7-gfx-smoke.service"
           grep -Fq '50_armv7-gfx-smoke.service' \
             "$base_target/build/initfs/lib/init.d/90_initfs.target"
+          grep -Fq '"--wait-for-storage"' \
+            "$base_target/build/initfs/lib/init.d/40_pcid-spawner-initfs.service"
+          grep -Fq 'requires = ["40_pcid-spawner-initfs.service"]' \
+            "$base_target/build/initfs/lib/init.d/50_rootfs.service"
           test -n "$initfs_image"
           test -s "$initfs_image"
           printf 'VirtIO-GPU driver: %s\n' "$gpu_driver" \
