@@ -19,7 +19,7 @@ Do not treat either result as proof of the other.
 ## Existing Redox graphics pieces
 
 The Base revision pinned by the ARMv7 recipe,
-`ba597dd2ce8fd5d6c1f49444820b9ad23fa6f730` (the head of
+`d084ea2191c8e5c6ec54634772a37bd61d066494` (the head of
 [danimesq/base#15](https://github.com/danimesq/base/pull/15)), contains the
 following existing production pieces plus the new opt-in smoke test:
 
