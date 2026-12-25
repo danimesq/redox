@@ -1,56 +1,71 @@
 # 🌈 ARMv7 userspace build readiness
 
-## 🌈 Scope
+## 🌈 Target contract
 
-This change prepares the Redox build-system metadata for the H3 ARMv7 target
-and points the Orbital package recipe at the maintained fork. It does not
-claim that a complete ARMv7 userspace or desktop image is already buildable.
+The H3 userspace target is `armv7-unknown-redox`, using ARMv7-A EABI
+hard-float for Cortex-A7 with VFPv4/NEON. The target is deliberately distinct
+from the kernel's bare-metal `armv7a-none-eabi` target.
+
+The Rust target specification is carried as a source patch against the pinned
+Redox Rust branch `redox-2026-05-24`. It sets:
+- `Arch::Arm`, 32-bit pointers and the ARMv7 data layout;
+- `CfgAbi::EabiHf` and LLVM hard-float ABI;
+- Cortex-A7 CPU and `+v7,+vfp4,+neon,+thumb2` features;
+- Redox OS/relibc target options from the shared Redox target base.
 
 ## 🌈 Build-system changes
 
-- `.cargo/config.toml` now declares the `armv7-unknown-redox` linker name.
-- `mk/config.mk` maps `ARCH=armv7` to the Rust/GNU target names
-  `armv7-unknown-redox`.
-- `config/armv7/ci.toml` provides a minimal package graph for kernel,
-  relibc, base, Redoxer and Orbital.
-- The package-graph CI checks the ARMv7 configuration.
-- `recipes/gui/orbital/recipe.toml` fetches
-  `https://github.com/danimesq/orbital.git`.
-- The README component table points to the same fork.
+- `.cargo/config.toml` declares `armv7-unknown-redox` and its GCC linker.
+- `mk/config.mk` maps `ARCH=armv7` to the Rust/GNU target and disables
+  the binary-prefix download because no published ARMv7 archive exists yet.
+- The Rust recipe applies
+  `recipes/dev/rust/patches/armv7-unknown-redox.patch` to the pinned Redox
+  rustc source before building the compiler and target standard library.
+- LLVM enables the ARM backend when building the ARMv7 prefix.
+- GCC is configured for ARMv7-A, NEON/VFPv4 and hard-float.
+- `config/armv7/ci.toml` defines a minimal core + Orbital package graph,
+  including the `libxkbcommon` build dependency.
+- Package CI includes `ARCH=armv7`.
+- The Orbital recipe fetches `https://github.com/danimesq/orbital.git`.
+- The README Ecosystem table already links Orbital to that maintained fork:
+  `https://github.com/danimesq/orbital`.
 
-## 🌈 External prerequisites before a real compile
+## 🌈 Build commands
 
-The official Rust Redox target list currently contains
-`x86_64-unknown-redox`, `aarch64-unknown-redox`,
-`i586-unknown-redox`, and `riscv64gc-unknown-redox`, but not
-`armv7-unknown-redox`. A matching Rust target specification and standard
-library build therefore remain prerequisites. GCC/binutils and relibc must
-also agree on the same ARMv7 calling convention and target triple.
+Build the source toolchain and minimal package graph from the Redox build
+system checkout:
 
-The kernel's bare-metal target `armv7a-none-eabi` is not a substitute for an
-ARMv7 Redox userspace target: it has a different operating-system ABI and
-cannot provide the Redox `std`/relibc environment.
+```sh
+PODMAN_BUILD=0 PREFIX_BINARY=0 make CONFIG_NAME=ci ARCH=armv7 repo-tree
+```
 
-Until that compiler/runtime prerequisite exists, `make repo-tree ARCH=armv7`
-checks recipe/dependency selection only. It is not an ARMv7 compilation test.
+After the prefix exists, use its sysroot from Redoxer:
+
+```sh
+export TARGET=armv7-unknown-redox
+export REDOXER_TOOLCHAIN="$PWD/prefix/armv7-unknown-redox/sysroot"
+redoxer env cargo check --target "$TARGET"
+```
+
+The Redoxer runner intentionally rejects ARMv7 `run/test/exec`: it does not
+yet create the H3 SD image or execute the U-Boot + production-loader path.
+Cross-compilation and VM execution are separate capabilities.
+
+## 🌈 Validation status
+
+The build-system declarations and source patch are prepared, but a complete
+ARMv7 prefix build and package graph have not yet passed CI. The first
+acceptance gate is the source-built Rust/GCC/LLVM prefix followed by
+`make CONFIG_NAME=ci ARCH=armv7 repo-tree`. ELF machine and EABI checks must
+be retained for the resulting packages.
+
+The ABI choice is explicit and must be kept consistent across rustc, GCC,
+relibc and every native C dependency. Do not mix this target with a soft-float
+ARM sysroot.
 
 ## 🌈 Orbital runtime boundary
 
-Compiling Orbital for ARMv7 and running it on the H3 are separate milestones.
-The current H3 work proves kernel interrupt delivery, not a DRM/GPU driver,
-framebuffer/display server, or HDMI output. Orbital runtime acceptance must
-wait for a usable H3 graphics/display scheme and input path.
-
-## 🌈 Next required gates
-
-1. Add the ARMv7 Redox target to the Redox Rust compiler and build-std
-   configuration.
-2. Build ARMv7 GCC/binutils and relibc with one explicitly selected EABI /
-   floating-point ABI; do not guess this from the kernel's AAPCS32 handoff.
-3. Run a clean `make CONFIG_NAME=ci ARCH=armv7 repo-tree`.
-4. Compile the minimal package graph, including Orbital, and retain ELF
-   machine/ABI checks.
-5. Add the H3 SD-image runtime path to Redoxer before claiming
-   `redoxer run/test/exec` support.
-6. Validate Orbital only after a real H3 display/DRM endpoint exists.
-
+Compiling Orbital for ARMv7 is separate from running it on the H3. The kernel
+work proves interrupt delivery, not an H3 DRM/display driver, framebuffer
+scheme, GPU acceleration or HDMI output. Orbital runtime acceptance must wait
+for a usable H3 graphics/display endpoint and input path.
