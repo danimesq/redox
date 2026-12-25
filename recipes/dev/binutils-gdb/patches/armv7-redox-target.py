@@ -10,7 +10,8 @@ from pathlib import Path
 
 def insert_before(path: Path, marker: str, stanza: str, description: str) -> None:
     text = path.read_text(encoding="utf-8")
-    if stanza.strip() in text:
+    first_line = stanza.strip().splitlines()[0].strip()
+    if re.search(r"(?m)^\\s*" + re.escape(first_line), text):
         return
     if marker not in text:
         raise SystemExit(f"missing {description} insertion point in {path}")
