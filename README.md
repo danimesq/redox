@@ -47,23 +47,48 @@ For a new userspace hardware driver, implement it in `danimesq/base/drivers/`. U
 
 ## Ecosystem
 
-The components maintained in this fork use the `danimesq` repositories. Components without a `danimesq` fork are linked to their upstream GitHub mirrors instead of GitLab:
+The repositories below identify the source locations used by this fork. Links in the `danimesq` namespace point to the corresponding personal forks; other links point to upstream mirrors.
 
-| Essential Repositories | Maintainer |
-|---|---|
-| [Kernel](https://github.com/danimesq/kernel) | **@danimesq** |
-| [Base (essential system components and drivers)](https://github.com/danimesq/base) | **@danimesq** |
-| [RedoxFS (default filesystem)](https://github.com/danimesq/redoxfs) | **@danimesq** |
-| [relibc (C POSIX library written in Rust)](https://github.com/danimesq/relibc) | **@danimesq** |
-| [Ion (default shell)](https://github.com/redox-os/ion) | **@jackpot51** |
-| [Termion (terminal library)](https://github.com/redox-os/termion) | **@jackpot51** |
-| [pkgutils (current package manager)](https://github.com/redox-os/pkgutils) | **@jackpot51** |
-| [Orbital (display server and window manager)](https://github.com/danimesq/orbital) | **@danimesq** |
-| [Bootloader](https://github.com/danimesq/bootloader) | **@danimesq** |
-| [Redoxer (development and test tool)](https://github.com/danimesq/redoxer) | **@danimesq** |
-| This repo - the root of the Build System | **@danimesq** |
-| [The Redox Book](https://github.com/redox-os/book) | **@jackpot51** **@hatred_45** |
-| [Website](https://github.com/redox-os/website) | **@jackpot51** **@hatred_45** |
+| Component | Repository | Maintainer |
+|---|---|---|
+| Documentation | [danimesq/book (The Redox Book)](https://github.com/danimesq/book) | **@danimesq** |
+| Kernel | [danimesq/kernel](https://github.com/danimesq/kernel) | **@danimesq** |
+| Base system and userspace drivers | [danimesq/base](https://github.com/danimesq/base) | **@danimesq** |
+| RedoxFS | [danimesq/redoxfs](https://github.com/danimesq/redoxfs) | **@danimesq** |
+| C/POSIX runtime | [danimesq/relibc](https://github.com/danimesq/relibc) | **@danimesq** |
+| Bootloader | [danimesq/bootloader](https://github.com/danimesq/bootloader) | **@danimesq** |
+| Redoxer | [danimesq/redoxer](https://github.com/danimesq/redoxer) | **@danimesq** |
+| Build system and package recipes | [danimesq/redox](https://github.com/danimesq/redox) | **@danimesq** |
+| Ion shell | [danimesq/ion](https://github.com/danimesq/ion) | **@danimesq** |
+| Package management utilities | [danimesq/pkgutils](https://github.com/danimesq/pkgutils) | **@danimesq** |
+| User and group utilities | [danimesq/userutils](https://github.com/danimesq/userutils) | **@danimesq** |
+| Additional command-line utilities | [danimesq/extrautils](https://github.com/danimesq/extrautils) | **@danimesq** |
+| Orbital client library | [danimesq/orbclient](https://github.com/danimesq/orbclient) | **@danimesq** |
+| Orbital desktop utilities | [danimesq/orbutils](https://github.com/danimesq/orbutils) | **@danimesq** |
+| Orbital terminal | [danimesq/orbterm](https://github.com/danimesq/orbterm) | **@danimesq** |
+| Desktop resources | [danimesq/orbdata](https://github.com/danimesq/orbdata) | **@danimesq** |
+| Redox logos and icon artwork | [danimesq/assets](https://github.com/danimesq/assets) | **@danimesq** |
+| OrbTk branding and screenshots | [danimesq/orbtk-assets](https://github.com/danimesq/orbtk-assets) | **@danimesq** |
+| Games | [danimesq/games](https://github.com/danimesq/games) | **@danimesq** |
+| Installer and image generation | [danimesq/installer](https://github.com/danimesq/installer) | **@danimesq** |
+| Rust compiler and standard library | [danimesq/rust](https://github.com/danimesq/rust) | **@danimesq** |
+| Cargo | [danimesq/cargo](https://github.com/danimesq/cargo) | **@danimesq** |
+| GCC toolchain | [danimesq/gcc](https://github.com/danimesq/gcc) | **@danimesq** |
+| UEFI application and driver crates | [danimesq/uefi](https://github.com/danimesq/uefi) | **@danimesq** |
+| Cryptographic primitives | [danimesq/ring](https://github.com/danimesq/ring) | **@danimesq** |
+| General-purpose test suite | [danimesq/acid](https://github.com/danimesq/acid) | **@danimesq** |
+| Redox RFC process | [danimesq/rfcs](https://github.com/danimesq/rfcs) | **@danimesq** |
+| Terminal library | [redox-os/termion](https://github.com/redox-os/termion) | Upstream |
+| The Redox Book | [danimesq/book](https://github.com/danimesq/book) | **@danimesq** |
+| Website | [redox-os/website](https://github.com/redox-os/website) | Upstream |
+
+The `drivers/` directory is part of `danimesq/base`; it is not a standalone Git repository. The former standalone `redox-os/drivers` repository is archived and must not be treated as the current source for driver development.
+
+## ARMv7 bring-up inventory
+
+The [ARMv7 porting inventory](docs/ARMV7-PORTING.md) records the first batch of component forks identified for the Orange Pi One / Allwinner H3 effort. A fork being listed means that a GitHub fork exists; it does **not** mean that the component has already been ported, built, or tested on ARMv7.
+
+This is an intentionally incomplete first-pass list. More repository pages remain to be reviewed, and additional projects may need to be forked and added as the inventory grows.
 
 ## What it looks like
 
