@@ -59,6 +59,27 @@ jobs:
             python3-dev python3-mako python3-venv python3-yaml rsync ruby scons \
             texinfo unifdef unzip wget xxd zip zstd
 
+      - name: Install pinned Autoconf 2.69 for GCC regeneration
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/autoconf-2.69.tar.gz"
+          curl --fail --location --retry 3 \
+            https://ftp.gnu.org/gnu/autoconf/autoconf-2.69.tar.gz \
+            --output "$archive"
+          echo "954bd69b391edc12d6a4a51a2dd1476543da5c6bbf05a95b59dc0dd6fd4c2969  $archive" \
+            | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/autoconf-build"
+          tar --extract --gzip --file "$archive" \
+            --directory "$RUNNER_TEMP/autoconf-build"
+          cd "$RUNNER_TEMP/autoconf-build/autoconf-2.69"
+          ./configure --prefix="$HOME/.local/autoconf-2.69"
+          make -j2
+          make install
+          echo "$HOME/.local/autoconf-2.69/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/autoconf-2.69/bin/autoreconf" --version \
+            | tee "$RUNNER_TEMP/autoreconf-version.txt"
+          grep -q '2\.69' "$RUNNER_TEMP/autoreconf-version.txt"
+
       - name: Install the repository-pinned Rust toolchain
         run: |
           set -euo pipefail
