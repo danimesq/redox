@@ -331,6 +331,7 @@ jobs:
             armv7-build-summary.txt
             armv7-virtio-gpu-summary.txt
             armv7-virtio-gpu-qemu.log
+            armv7-virtio-gpu-boot-redoxfs-disk-images.sha256
             armv7-virtio-gpu.ppm
             armv7-virtio-gpu-orbital.ppm
             armv7-rootfs-install.log
