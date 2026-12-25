@@ -51,13 +51,35 @@ The Redoxer runner intentionally rejects ARMv7 `run/test/exec`: it does not
 yet create the H3 SD image or execute the U-Boot + production-loader path.
 Cross-compilation and VM execution are separate capabilities.
 
+## 🌈 libc blocker
+
+The source-built Rust target, LLVM ARM backend and GCC cross target are now
+wired into the ARMv7 prefix recipe. The remaining hard blocker for a complete
+userspace compile is the maintained `danimesq/relibc` fork:
+
+- `redox-rt/src/arch/mod.rs` has no `target_arch = "arm"` module.
+- There is no AArch32 runtime implementation for the Redox thread/process
+  entry path, user TLS register, clone setup and architecture-specific runtime
+  helpers.
+- Generated architecture user headers exist for x86, AArch64 and RISC-V, but
+  not ARM.
+- CRT0, dynamic linker, setjmp, signal context, atomics and syscall wrappers
+  still need a full AAPCS32 audit.
+
+The companion relibc preparation is tracked in
+[relibc PR #1](https://github.com/danimesq/relibc/pull/1). That PR adds compiler
+tool/ABI selection only; it does not pretend to implement the missing ARM
+runtime. Until the runtime module and headers exist, a full `relibc` package
+build is expected to fail.
+
 ## 🌈 Validation status
 
-The build-system declarations and source patch are prepared, but a complete
-ARMv7 prefix build and package graph have not yet passed CI. The first
+The build-system declarations, built-in Rust target patch, LLVM ARM backend,
+GCC hard-float configuration and package graph are prepared. A complete
+ARMv7 prefix build and package graph have **not** yet passed CI. The first
 acceptance gate is the source-built Rust/GCC/LLVM prefix followed by
-`make CONFIG_NAME=ci ARCH=armv7 repo-tree`. ELF machine and EABI checks must
-be retained for the resulting packages.
+`make CONFIG_NAME=ci ARCH=armv7 repo-tree`, then the relibc runtime port and
+ELF machine/EABI validation for all resulting packages.
 
 The ABI choice is explicit and must be kept consistent across rustc, GCC,
 relibc and every native C dependency. Do not mix this target with a soft-float
