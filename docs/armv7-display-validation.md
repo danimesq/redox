@@ -19,7 +19,7 @@ Do not treat either result as proof of the other.
 ## Existing Redox graphics pieces
 
 The Base revision pinned by the ARMv7 recipe,
-`d8c3d21f99be2a77dcb4ccab90eeb5da46cb09a0` (the head of
+`ba597dd2ce8fd5d6c1f49444820b9ad23fa6f730` (the head of
 [danimesq/base#15](https://github.com/danimesq/base/pull/15)), contains the
 following existing production pieces plus the new opt-in smoke test:
 
@@ -213,6 +213,26 @@ The script performs two sequential captures:
 The Base smoke unit is packaged only when ARMV7_GFX_SMOKE=1; standard Base
 images remain unchanged. The Base revision is pinned to the exact PR #15
 head, and the Orbital recipe installs its smoke session unit only for ARMv7.
+
+The QEMU guest uses two independent copies of the same RedoxFS image:
+- VirtIO-MMIO block device for the existing production loader's boot-time
+  reads of `usr/lib/boot/kernel` and `usr/lib/boot/initfs`.
+- Modern PCI VirtIO block device (`1AF4:1042`) for Base's existing
+  `virtio-blkd` driver and the userspace RedoxFS mount. The image bytes and
+  hashes are compared before QEMU starts, but separate backing files prevent
+  the bootloader transport and runtime block driver from sharing one QEMU
+  block backend.
+
+In the opt-in test InitFS, `pcid-spawner --wait-for-storage` waits up to 60
+seconds for a real `disk.*` scheme after spawning the PCI class 01:00 driver.
+The rootfs unit has a strong dependency on that oneshot service, so the
+RedoxFS UUID scan cannot race ahead of `virtio-blkd` scheme registration.
+The production InitFS remains asynchronous unless the smoke variable is set.
+
+The first KMS capture checks all eight RGB bars and border corners exactly.
+After the rootfs is mounted, the Orbital capture must differ from the first
+capture at a minimum number of sampled points; retaining the InitFS test
+pattern cannot pass as evidence that Orbital rendered a frame.
 
 This acceptance path has been implemented but is **not yet green**. Compilation
 of the driver, initfs packaging, production boot and both QMP captures must
