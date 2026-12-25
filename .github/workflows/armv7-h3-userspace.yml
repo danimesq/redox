@@ -166,16 +166,16 @@ jobs:
           .size _start, .-_start
           EOF
           "$as" -o /tmp/armv7-binutils-probe.o /tmp/armv7-binutils-probe.s
-          "$ld" -m armelf -r /tmp/armv7-binutils-probe.o \\
+          "$ld" -m armelf -r /tmp/armv7-binutils-probe.o \
             -o /tmp/armv7-binutils-linked.o
-          readelf -h /tmp/armv7-binutils-linked.o \\
+          readelf -h /tmp/armv7-binutils-linked.o \
             | tee armv7-binutils-elf-header.txt
           grep -q 'Class:.*ELF32' armv7-binutils-elf-header.txt
           grep -q 'Machine:.*ARM' armv7-binutils-elf-header.txt
 
-          printf '%s\\n' 'float abi_probe(float left, float right) {' \\
+          printf '%s\n' 'float abi_probe(float left, float right) {' \
             '    return left + right;' '}' > /tmp/abi-probe.c
-          "$cc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \\
+          "$cc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \
             -c /tmp/abi-probe.c -o /tmp/abi-probe.o
           readelf -h /tmp/abi-probe.o | tee armv7-elf-header.txt
           readelf -A /tmp/abi-probe.o | tee armv7-elf-attributes.txt
