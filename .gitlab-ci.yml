@@ -61,6 +61,7 @@ pkg:
       make CONFIG_NAME=ci SKIP_CHECK_TOOLS=1 repo-tree ARCH=i586 &&
       make CONFIG_NAME=ci SKIP_CHECK_TOOLS=1 repo-tree ARCH=aarch64 &&
       make CONFIG_NAME=ci SKIP_CHECK_TOOLS=1 repo-tree ARCH=riscv64gc
+      make CONFIG_NAME=ci SKIP_CHECK_TOOLS=1 repo-tree ARCH=armv7
     - |
       make CONFIG_NAME=demo SKIP_CHECK_TOOLS=1 repo-tree ARCH=x86_64 &&
       make CONFIG_NAME=demo SKIP_CHECK_TOOLS=1 repo-tree ARCH=i586 &&
