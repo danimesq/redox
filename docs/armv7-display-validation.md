@@ -47,8 +47,8 @@ but add a PCI GPU device:
 qemu-system-arm \
   -machine virt,secure=off,virtualization=off,highmem=off \
   -cpu cortex-a7 -smp 1 -m 512M \
-  -device virtio-gpu-pci,max_outputs=1 \
-  -display none
+  -device virtio-gpu-pci,max_outputs=1,xres=1280,yres=720,edid=on \
+  -display vnc=127.0.0.1:1
 ```
 
 The real integration job must boot the full Redox initfs and rootfs, not the
@@ -57,10 +57,13 @@ small hand-written userspace smoke image. Required runtime observations:
 1. `pcid` enumerates PCI vendor/device `1AF4:1050`.
 2. `pcid-spawner` matches the initfs driver table and starts `virtio-gpud`.
 3. `virtio-gpud` negotiates VirtIO features and registers its graphics scheme.
-4. The connector reports a stable 1280x720@60 mode. Prefer a pinned EDID blob
-   supplied by the QEMU device/test harness. If EDID is not available, require
-   the explicit fixed-size fallback instead of accepting whatever mode the
-   host window happens to choose.
+4. The connector reports a stable 1280x720 mode from QEMU's configured
+   `xres=1280,yres=720,edid=on` output. Pin the QEMU build and save the EDID
+   bytes/hash emitted by that exact version as test evidence. If the EDID
+   bytes change, the test should fail visibly rather than silently accepting
+   a different host-window size. QEMU 11 also supports a per-output
+   `outputs` configuration; the initial lane should use the older root
+   `xres/yres` properties for compatibility with the pinned CI QEMU.
 5. A small native Redox test client allocates a dumb buffer, draws four known
    color bars plus a one-pixel border and submits a page-flip/flush.
 6. The test reads back the guest-side framebuffer before submission and
@@ -72,7 +75,9 @@ small hand-written userspace smoke image. Required runtime observations:
 
 Determinism controls:
 
-- Pin the QEMU release/package and command-line options.
+- Pin the QEMU release/package and command-line options. QEMU's generic
+  `virt` machine is versioned; pin a versioned `virt-<version>` board where
+  compatible with the loader's FDT expectations.
 - Use VirtIO-GPU **2D only**; do not use `virtio-gpu-gl`, Virgl, Venus,
   vhost-user GPU, host OpenGL, or host Vulkan for the required CI gate.
 - Pin the resolution, pixel format, stride, EDID bytes, cursor state and
@@ -120,13 +125,23 @@ model validates its pixel clock and timing). Add more modes later. A test
 should feed a fixed framebuffer and compare a software-computed scanout hash
 or a headless QEMU capture with a golden image.
 
-The current Linux device tree describes the H3 HDMI controller at
-`0x01ee0000` with compatible `allwinner,sun8i-h3-dw-hdmi`, and the HDMI
-PHY at `0x01ef0000` with compatible `allwinner,sun8i-h3-hdmi-phy`. Treat
-that DTS as the resource/IRQ/clock/reset oracle and the Linux sun4i DRM,
-TCON and DesignWare HDMI drivers as behavioural references. The H3 datasheet
-lists DE2.0 and HDMI 1.4 as separate display-subsystem blocks; it also lists
-Mali-400 MP2 separately in the SoC block diagram.
+The Linux H3/H5 device tree gives the concrete register/IRQ/clock map:
+
+- DE2 display clock/reset block at `0x01000000`; mixer0 at
+  `0x01100000`, connected to TCON0.
+- TCON0 at `0x01c0c000`, `GIC_SPI 86`, with AHB and TCON clocks/resets.
+- HDMI controller at `0x01ee0000`, `GIC_SPI 88`, compatible
+  `allwinner,sun8i-h3-dw-hdmi`, bus/DDC/TMDS/CEC clocks and controller reset.
+- HDMI PHY at `0x01ef0000`, with bus/DDC/PLL_VIDEO clocks and its own reset.
+- The DE2 mixer depends on the display clock/reset block; TCON0 connects
+  mixer0 output to the HDMI input endpoint. The DMA controller is at
+  `0x01c02000`, `GIC_SPI 50`.
+
+Treat that DTS as the resource/IRQ/clock/reset/topology oracle and the Linux
+sun4i DRM, TCON and DesignWare HDMI drivers as behavioural references. The H3
+datasheet lists DE2.0 and HDMI 1.4 as separate display-subsystem blocks, and
+lists Mali-400 MP2 separately in the SoC block diagram. The PHY must be
+modelled as the H3-specific block, not as a generic DesignWare HDMI PHY.
 
 ## Mali-400 is a separate optional milestone
 
