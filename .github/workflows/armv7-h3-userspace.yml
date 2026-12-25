@@ -174,6 +174,20 @@ jobs:
             | tee -a armv7-virtio-gpu-summary.txt
           sha256sum "$initfs_image" | tee -a armv7-virtio-gpu-summary.txt
 
+      - name: Assemble the complete ARMv7 rootfs
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/armv7-rootfs"
+          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=ci ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-rootfs" 2>&1 \
+              | tee armv7-rootfs-install.log
+          test -x armv7-rootfs/usr/bin/orbital
+          test -x armv7-rootfs/usr/bin/ion
+          test -f armv7-rootfs/usr/lib/init.d/50_orbital.service
+          test -s armv7-rootfs/usr/lib/boot/initfs
+
       - name: Check out the production ARMv7 bootloader
         uses: actions/checkout@v4
         with:
@@ -222,7 +236,7 @@ jobs:
           KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
           BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
           INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
-          REDOXFS_AR: ${{ github.workspace }}/.cargo/bin/redoxfs-ar
+          ROOTFS_DIR: ${{ github.workspace }}/armv7-rootfs
           QEMU_LOG: ${{ github.workspace }}/armv7-virtio-gpu-qemu.log
           SCREENSHOT: ${{ github.workspace }}/armv7-virtio-gpu.ppm
           QEMU_TIMEOUT: "180"
@@ -231,7 +245,7 @@ jobs:
           export PATH="$HOME/.cargo/bin:$PATH"
           bash scripts/test-armv7-virtio-gpu-qemu.sh \
             "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
-            "$REDOXFS_AR" "$QEMU_LOG" "$SCREENSHOT"
+            "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCREENSHOT" "$ROOTFS_DIR"
 
       - name: Upload build evidence
         if: always()
@@ -250,6 +264,8 @@ jobs:
             armv7-virtio-gpu-summary.txt
             armv7-virtio-gpu-qemu.log
             armv7-virtio-gpu.ppm
+            armv7-virtio-gpu-orbital.ppm
+            armv7-rootfs-install.log
             virtio-gpu-qmp.sock
             bootloader/build/armv7-production-loader.elf
             kernel/build/armv7/kernel.elf
