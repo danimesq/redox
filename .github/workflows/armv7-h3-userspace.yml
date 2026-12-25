@@ -39,6 +39,37 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Validate the ARMv7 QEMU acceptance runner
+        run: |
+          set -euo pipefail
+          bash -n scripts/test-armv7-virtio-gpu-qemu.sh
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("scripts/test-armv7-virtio-gpu-qemu.sh")
+          lines = path.read_text(encoding="utf-8").splitlines()
+          checked = 0
+          index = 0
+          while index < len(lines):
+              if "<<'PY'" not in lines[index]:
+                  index += 1
+                  continue
+              body = []
+              index += 1
+              while index < len(lines) and lines[index] != "PY":
+                  body.append(lines[index])
+                  index += 1
+              if index == len(lines):
+                  raise SystemExit(f"unterminated Python heredoc in {path}")
+              source = "\\n".join(body)
+              compile(source, f"{path}:python-heredoc-{checked + 1}", "exec")
+              checked += 1
+              index += 1
+          if checked != 2:
+              raise SystemExit(f"expected 2 embedded Python blocks, found {checked}")
+          print(f"validated bash syntax and {checked} embedded Python blocks")
+          PY
+
       - name: Free runner disk space
         run: |
           set -euo pipefail
