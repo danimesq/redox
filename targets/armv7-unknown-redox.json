@@ -31,6 +31,5 @@
   "has-thread-local": true,
   "crt-static-default": true,
   "crt-static-respected": true,
-  "crt-static-allows-dylibs": true,
-  "panic-strategy": "abort"
+  "crt-static-allows-dylibs": true
 }
