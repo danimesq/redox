@@ -61,6 +61,14 @@ COOKBOOK_CONFIGURE_FLAGS+=(
 )
 fi
 
+if [ "${CROSS_GNU_TARGET}" = "armv7-unknown-redox" ]; then
+COOKBOOK_CONFIGURE_FLAGS+=(
+    --with-arch=armv7-a
+    --with-fpu=neon-vfpv4
+    --with-float=hard
+)
+fi
+
 if [ "${CROSS_GNU_TARGET}" != "i586-unknown-redox" ]; then
 COOKBOOK_CONFIGURE_FLAGS+=(
     --enable-frame-pointer
