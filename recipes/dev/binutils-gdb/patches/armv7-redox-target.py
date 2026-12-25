@@ -11,7 +11,7 @@ from pathlib import Path
 def insert_before(path: Path, marker: str, stanza: str, description: str) -> None:
     text = path.read_text(encoding="utf-8")
     first_line = stanza.strip().splitlines()[0].strip()
-    if re.search(r"(?m)^\\s*" + re.escape(first_line), text):
+    if re.search(r"(?m)^\s*" + re.escape(first_line), text):
         return
     if marker not in text:
         raise SystemExit(f"missing {description} insertion point in {path}")
@@ -22,13 +22,13 @@ def insert_before(path: Path, marker: str, stanza: str, description: str) -> Non
 def insert_regex_before(path: Path, pattern: str, stanza: str, description: str) -> None:
     text = path.read_text(encoding="utf-8")
     first_line = stanza.strip().splitlines()[0].strip()
-    if re.search(r"(?m)^\\s*" + re.escape(first_line), text):
+    if re.search(r"(?m)^\s*" + re.escape(first_line), text):
         return
     match = re.search(pattern, text, flags=re.MULTILINE)
     if match is None:
         raise SystemExit(f"missing {description} insertion point in {path}")
     indent = match.group(1)
-    block = "\\n".join(indent + line if line else "" for line in stanza.splitlines()) + "\\n"
+    block = "\n".join(indent + line if line else "" for line in stanza.splitlines()) + "\n"
     text = text[:match.start()] + block + text[match.start():]
     path.write_text(text, encoding="utf-8")
 
@@ -44,18 +44,18 @@ def main() -> None:
     insert_before(
         bfd,
         "  arm-*-kaos*)",
-        "  armv7-*-redox*)\\n"
-        "    # Redox ARMv7 uses little-endian AArch32 EABI ELF.\\n"
-        "    targ_defvec=arm_elf32_le_vec\\n"
-        "    targ_selvecs=arm_elf32_be_vec\\n"
-        "    ;;\\n",
+        "  armv7-*-redox*)\n"
+        "    # Redox ARMv7 uses little-endian AArch32 EABI ELF.\n"
+        "    targ_defvec=arm_elf32_le_vec\n"
+        "    targ_selvecs=arm_elf32_be_vec\n"
+        "    ;;\n",
         "BFD ARM target",
     )
 
     # GAS canonicalizes armv7 to cpu_type=arm before matching generic_target.
     insert_regex_before(
         gas,
-        r"^([ \\t]*)arm-\\*-kaos\\*)",
+        r"^([ \t]*)arm-\*-kaos\*)",
         "arm-*-redox*) fmt=elf em=armeabi ;;",
         "GAS ARM target",
     )
@@ -63,7 +63,7 @@ def main() -> None:
     # LD and BFD match the original target triple, so retain the armv7 prefix.
     insert_regex_before(
         ld,
-        r"^([ \\t]*)arm-\\*-kaos\\*)",
+        r"^([ \t]*)arm-\*-kaos\*)",
         "armv7-*-redox*) targ_emul=armelf ;;",
         "LD ARM target",
     )
