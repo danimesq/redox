@@ -30,6 +30,10 @@ REPO_DEBUG?=0
 ifeq ($(ARCH),i686)
 	ARCH=i586
 endif
+# No published static prefix exists for ARMv7 yet; build its cross toolchain.
+ifeq ($(ARCH),armv7)
+	PREFIX_BINARY=0
+endif
 ## Select filesystem config
 ifeq ($(BOARD),)
 ifeq ($(wildcard config/$(ARCH)/$(CONFIG_NAME).toml),)
