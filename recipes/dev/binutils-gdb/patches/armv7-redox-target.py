@@ -55,7 +55,7 @@ def main() -> None:
     # GAS canonicalizes armv7 to cpu_type=arm before matching generic_target.
     insert_regex_before(
         gas,
-        r"^([ \t]*)arm-\*-kaos\*)",
+        r"^([ \t]*)arm-\*-kaos\*\)",
         "arm-*-redox*) fmt=elf em=armeabi ;;",
         "GAS ARM target",
     )
@@ -63,7 +63,7 @@ def main() -> None:
     # LD and BFD match the original target triple, so retain the armv7 prefix.
     insert_regex_before(
         ld,
-        r"^([ \t]*)arm-\*-kaos\*)",
+        r"^([ \t]*)arm-\*-kaos\*\)",
         "armv7-*-redox*) targ_emul=armelf ;;",
         "LD ARM target",
     )
