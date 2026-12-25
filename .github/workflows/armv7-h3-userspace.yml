@@ -87,16 +87,28 @@ jobs:
           set -euo pipefail
           fixture="$RUNNER_TEMP/binutils-armv7-fixture"
           mkdir -p "$fixture/bfd" "$fixture/gas" "$fixture/ld"
-          printf '%s\\n' 'case "${targ}" in' '  arm-*-kaos*)' '    ;;' 'esac' \\
-            > "$fixture/bfd/config.bfd"
-          printf '%s\\n' 'case "${generic_target}" in' '  arm-*-elf) fmt=elf ;;' 'esac' \\
-            > "$fixture/gas/configure.tgt"
-          printf '%s\\n' 'case "${targ}" in' \\
-            '  arm-*-elf | arm*-*-eabi*) targ_emul=armelf ;;' 'esac' \\
-            > "$fixture/ld/configure.tgt"
+
+          cat > "$fixture/bfd/config.bfd" <<'EOF'
+          case "${targ}" in
+            arm-*-kaos*)
+              ;;
+          esac
+          EOF
+          cat > "$fixture/gas/configure.tgt" <<'EOF'
+          case "${generic_target}" in
+            arm-*-elf) fmt=elf ;;
+          esac
+          EOF
+          cat > "$fixture/ld/configure.tgt" <<'EOF'
+          case "${targ}" in
+            arm-*-elf | arm*-*-eabi*) targ_emul=armelf ;;
+          esac
+          EOF
+
           script=recipes/dev/binutils-gdb/patches/armv7-redox-target.py
           python3 "$script" "$fixture"
           python3 "$script" "$fixture"
+
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/bfd/config.bfd")" -eq 1
           test "$(grep -Fc 'arm-*-redox*) fmt=elf em=armeabi ;;' "$fixture/gas/configure.tgt")" -eq 1
           test "$(grep -Fc 'armv7-*-redox*) targ_emul=armelf ;;' "$fixture/ld/configure.tgt")" -eq 1
