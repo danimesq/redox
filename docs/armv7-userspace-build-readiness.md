@@ -3,56 +3,91 @@
 ## 🌈 Target contract
 
 The H3 userspace target is `armv7-unknown-redox`, using ARMv7-A EABI
-hard-float for Cortex-A7 with VFPv4/NEON. The target is deliberately distinct
-from the kernel's bare-metal `armv7a-none-eabi` target.
+hard-float for Cortex-A7 with VFPv4/NEON. The target is distinct from the
+kernel's bare-metal `armv7a-none-eabi` target.
 
 The Rust target specification is carried as a source patch against the pinned
-Redox Rust branch `redox-2026-05-24`. It sets:
-- `Arch::Arm`, 32-bit pointers and the ARMv7 data layout;
-- `CfgAbi::EabiHf` and LLVM hard-float ABI;
-- Cortex-A7 CPU and `+v7,+vfp4,+neon,+thumb2` features;
-- Redox OS/relibc target options from the shared Redox target base.
+Redox Rust branch `redox-2026-05-24`. It sets `Arch::Arm`, 32-bit pointers,
+`CfgAbi::EabiHf`, LLVM hard-float, Cortex-A7 and
+`+v7,+vfp4,+neon,+thumb2`.
 
-## 🌈 Build-system changes
+## 🌈 Build-system preparation
 
 - `.cargo/config.toml` declares `armv7-unknown-redox` and its GCC linker.
-- `mk/config.mk` maps `ARCH=armv7` to the Rust/GNU target and disables
-  the binary-prefix download because no published ARMv7 archive exists yet.
-- The Rust recipe applies
-  `recipes/dev/rust/patches/armv7-unknown-redox.patch` to the pinned Redox
-  rustc source before building the compiler and target standard library.
-- LLVM enables the ARM backend when building the ARMv7 prefix.
-- GCC is configured for ARMv7-A, NEON/VFPv4 and hard-float.
-- `config/armv7/ci.toml` defines a minimal core + Orbital package graph,
-  including the `libxkbcommon` build dependency. The generic bootloader recipe
-  is excluded because it only emits BIOS/UEFI images for other architectures;
-  the H3 production loader is built from `danimesq/bootloader`. Redoxer is a
-  host-side build tool and is validated separately, not installed into the
-  target userspace image.
-- Package CI includes `ARCH=armv7`.
-- The Orbital recipe fetches `https://github.com/danimesq/orbital.git`.
-- The README Ecosystem table already links Orbital to that maintained fork:
+- `mk/config.mk` maps `ARCH=armv7` to the Rust/GNU target and forces a
+  source-built prefix because no published ARMv7 binary prefix exists.
+- The Rust recipe applies the built-in target patch to the pinned Redox rustc.
+- LLVM enables the ARM backend for the ARMv7 prefix.
+- GCC is configured for ARMv7-A, VFPv4/NEON and EABI hard-float. The duplicate
+  ARMv7 configure blocks in this recipe have been consolidated into one.
+- `config/armv7/ci.toml` selects the minimal core and Orbital package graph.
+  The generic BIOS/UEFI bootloader recipe is excluded; H3 boot uses the
+  separate production loader in `danimesq/bootloader`.
+- The Orbital package recipe fetches `danimesq/orbital` and invokes its native
+  Redox frontend with `--no-default-features` for ARMv7.
+- The README Ecosystem table already links Orbital to
   `https://github.com/danimesq/orbital`.
+- The relibc recipe is pointed at the hard-float/header integration branch
+  `armv7/redox-rt-hardfloat-and-user-headers-20261225`, stacked on the
+  initial AArch32 runtime work.
 
-## 🌈 Build commands
+Redoxer is a host-side build tool, not an installed target-userspace package.
+Its separate PR recognizes the ARMv7 triple, passes matching hard-float flags,
+and deliberately rejects the generic VM runner because the H3 SD/U-Boot path
+is not wired into `redoxer run/test/exec`.
 
-The prefix target builds the source-based cross-toolchain (Rust/LLVM/GCC and
-the relibc sysroot). In the current state it is expected to stop when the
-relibc recipe reaches the missing AArch32 runtime described below:
+## 🌈 Relibc dependency and evidence boundaries
+
+The libc work is a stack rather than a single compiler-flags PR:
+
+- [relibc PR #2](https://github.com/danimesq/relibc/pull/2) adds the AArch32
+  CRT0 entry. Its successful CI builds a `armv7a-none-eabi` archive and checks
+  symbols/disassembly. That is bare-metal CRT0 evidence, not a Redox libc build.
+- [relibc PR #3](https://github.com/danimesq/relibc/pull/3) adds the first
+  AArch32 `redox-rt` backend, initial process/fork/clone shims and TLS
+  activation. Its initial cross-check used a temporary soft-float Redox
+  target derived from `armv7a-none-eabi`, so it does not establish the final
+  H3 hard-float ABI.
+- [relibc PR #4](https://github.com/danimesq/relibc/pull/4) adds an exec-stack
+  rollback race harness. Its workflow passed compile checks, but its C
+  pthread harness was not executed inside the guest. The related bootloader
+  guest run checked out the PR #3 Relibc commit, not PR #4's head.
+- [relibc PR #5](https://github.com/danimesq/relibc/pull/5) prepares target
+  compiler names and hard-float flags on a branch based on `main`. It is
+  not the runtime backend line.
+- [relibc PR #6](https://github.com/danimesq/relibc/pull/6) is now stacked on
+  PR #3. It derives a temporary Redox target from Rust's
+  `armv7-unknown-linux-gnueabihf` specification, aligns C flags, and adds
+  generated AArch32 `sys/user.h` declarations. Its CI is pending and it is
+  not yet proof that the complete libc builds.
+
+The initial AArch32 runtime code has a significant limitation: its signal
+entry assembly is still a stub. POSIX signal delivery is not complete. The
+new ARM user header also exposes the legacy FPA register as three raw words
+to preserve its 12-byte storage layout; it does not provide C bitfield member
+names.
+
+## 🌈 Build commands and what they prove
+
+The source-built prefix command is:
 
 ```sh
 PODMAN_BUILD=0 PREFIX_BINARY=0 make ARCH=armv7 prefix
 ```
 
-Once the prefix is complete, this command resolves the configured package
-dependency graph. It does **not** compile the packages:
+This builds the Rust/LLVM/GCC prefix and then reaches the relibc recipe. Until
+the complete hard-float runtime and its ABI checks pass, this command must
+not be described as a successful full userspace toolchain build.
+
+The package graph command:
 
 ```sh
 PODMAN_BUILD=0 PREFIX_BINARY=0 make CONFIG_NAME=ci ARCH=armv7 repo-tree
 ```
 
-After a working prefix exists, Redoxer can use its sysroot for a Cargo
-cross-compilation check:
+resolves the selected package graph. It does not compile each package.
+
+Once the prefix is built, Redoxer can drive a Cargo cross-check:
 
 ```sh
 export TARGET=armv7-unknown-redox
@@ -60,47 +95,19 @@ export REDOXER_TOOLCHAIN="$PWD/prefix/armv7-unknown-redox/sysroot"
 redoxer env cargo check --target "$TARGET"
 ```
 
-The Redoxer runner intentionally rejects ARMv7 `run/test/exec`: it does not
-yet create the H3 SD image or execute the U-Boot + production-loader path.
-Cross-compilation and VM execution are separate capabilities.
+A successful Cargo check is not a runtime boot test.
 
-## 🌈 libc blocker
+## 🌈 Remaining acceptance gates
 
-The source-built Rust target, LLVM ARM backend and GCC cross target are now
-wired into the ARMv7 prefix recipe. The remaining hard blocker for a complete
-userspace compile is the maintained `danimesq/relibc` fork:
+1. Complete and test the AArch32 signal save/restore trampoline.
+2. Build the relibc library, CRT0 and dynamic linker using one hard-float
+   target, then inspect ELF class, machine, EABI and VFP argument attributes.
+3. Run C and Rust smoke binaries linked against that relibc under the production
+   H3 boot chain in QEMU TCG.
+4. Execute the Relibc TLS and pthread tests inside that guest. Host fixture
+   controls and compile-only ARM checks do not replace this.
+5. Compile Orbital against the resulting sysroot. Running it on H3 additionally
+   requires a usable H3 DRM/framebuffer/display path and input endpoint. No
+   GPU acceleration or HDMI runtime is claimed by the current kernel IRQ work.
 
-- `redox-rt/src/arch/mod.rs` has no `target_arch = "arm"` module.
-- There is no AArch32 runtime implementation for the Redox thread/process
-  entry path, user TLS register, clone setup and architecture-specific runtime
-  helpers.
-- Generated architecture user headers exist for x86, AArch64 and RISC-V, but
-  not ARM.
-- CRT0, dynamic linker, setjmp, signal context, atomics and syscall wrappers
-  still need a full AAPCS32 audit.
-
-The companion relibc preparation is tracked in
-[relibc PR #1](https://github.com/danimesq/relibc/pull/5). That PR adds compiler
-tool/ABI selection only; it does not pretend to implement the missing ARM
-runtime. Until the runtime module and headers exist, a full `relibc` package
-build is expected to fail.
-
-## 🌈 Validation status
-
-The build-system declarations, built-in Rust target patch, LLVM ARM backend,
-GCC hard-float configuration and package graph are prepared. A complete
-ARMv7 prefix build and package graph have **not** yet passed CI. The first
-acceptance gate is the source-built Rust/GCC/LLVM prefix followed by
-`make CONFIG_NAME=ci ARCH=armv7 repo-tree`, then the relibc runtime port and
-ELF machine/EABI validation for all resulting packages.
-
-The ABI choice is explicit and must be kept consistent across rustc, GCC,
-relibc and every native C dependency. Do not mix this target with a soft-float
-ARM sysroot.
-
-## 🌈 Orbital runtime boundary
-
-Compiling Orbital for ARMv7 is separate from running it on the H3. The kernel
-work proves interrupt delivery, not an H3 DRM/display driver, framebuffer
-scheme, GPU acceleration or HDMI output. Orbital runtime acceptance must wait
-for a usable H3 graphics/display endpoint and input path.
+No physical Orange Pi acceptance is claimed by these branches.
