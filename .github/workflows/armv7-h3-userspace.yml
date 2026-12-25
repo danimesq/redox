@@ -109,10 +109,41 @@ jobs:
           cc="$sysroot/bin/armv7-unknown-redox-gcc"
           test -x "$cc"
           test -x "$sysroot/bin/rustc"
-          test -x "$sysroot/bin/armv7-unknown-redox-readelf" || true
+          test -x "$sysroot/bin/armv7-unknown-redox-as"
+          test -x "$sysroot/bin/armv7-unknown-redox-ld"
+          test -x "$sysroot/bin/armv7-unknown-redox-objcopy"
           test "$("$cc" -dumpmachine)" = "armv7-unknown-redox"
 
-          printf '%s\n' 'float abi_probe(float left, float right) {' \
+          # Verify BFD/GAS/LD selected the ARM ELF backend for this exact triple.
+          as="$sysroot/bin/armv7-unknown-redox-as"
+          ld="$sysroot/bin/armv7-unknown-redox-ld"
+          objcopy="$sysroot/bin/armv7-unknown-redox-objcopy"
+          "$ld" -V | tee armv7-ld-emulations.txt
+          grep -q 'armelf' armv7-ld-emulations.txt
+          "$objcopy" --info | tee armv7-objcopy-formats.txt
+          grep -q 'elf32-littlearm' armv7-objcopy-formats.txt
+          cat > /tmp/armv7-binutils-probe.s <<'EOF'
+          .syntax unified
+          .cpu cortex-a7
+          .fpu neon-vfpv4
+          .eabi_attribute 28, 1
+          .text
+          .global _start
+          .type _start, %function
+          _start:
+              bx lr
+          .size _start, .-_start
+          EOF
+          "$as" -o /tmp/armv7-binutils-probe.o /tmp/armv7-binutils-probe.s
+          "$ld" -m armelf -r /tmp/armv7-binutils-probe.o \\
+            -o /tmp/armv7-binutils-linked.o
+          readelf -h /tmp/armv7-binutils-linked.o \\
+            | tee armv7-binutils-elf-header.txt
+          grep -q 'Class:.*ELF32' armv7-binutils-elf-header.txt
+          grep -q 'Machine:.*ARM' armv7-binutils-elf-header.txt
+
+          printf '%s\\n' 'float abi_probe(float left, float right) {' \\
+\n' 'float abi_probe(float left, float right) {' \
             '    return left + right;' '}' > /tmp/abi-probe.c
           "$cc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \
             -c /tmp/abi-probe.c -o /tmp/abi-probe.o
