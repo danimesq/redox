@@ -16,7 +16,7 @@ if [ "${TARGET}" = "armv7-unknown-redox" ]; then
     cookbook_cargo --no-default-features
     # The boot acceptance image starts Orbital on VT1 with Ion as its login
     # command. This service is installed only in the ARMv7 recipe stage.
-    install -D -m 0644 "${COOKBOOK_RECIPE}/orbital.service" \
+    install -D -m 0644 "${COOKBOOK_SOURCE}/orbital.service" \
         "${COOKBOOK_STAGE}/usr/lib/init.d/50_orbital.service"
 else
     cookbook_cargo
