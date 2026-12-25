@@ -147,6 +147,25 @@ jobs:
           printf 'Orbital ELF: %s\n' "$orbital_bin" > armv7-build-summary.txt
           printf 'Cross compiler: %s\n' "$(prefix/armv7-unknown-redox/sysroot/bin/armv7-unknown-redox-gcc -dumpmachine)" >> armv7-build-summary.txt
 
+      - name: Verify the VirtIO-GPU 2D driver is packaged in ARMv7 initfs
+        run: |
+          set -euo pipefail
+          base_target="recipes/core/base/target/armv7-unknown-redox"
+          gpu_driver="$(find "$base_target" -type f \
+            -path '*/build/initfs/lib/drivers/virtio-gpud' -perm -111 -print -quit)"
+          initfs_image="$(find "$base_target" -type f \
+            -path '*/stage/usr/lib/boot/initfs' -print -quit)"
+          test -n "$gpu_driver"
+          test -x "$gpu_driver"
+          test -n "$initfs_image"
+          test -s "$initfs_image"
+          printf 'VirtIO-GPU driver: %s\n' "$gpu_driver" \
+            | tee armv7-virtio-gpu-summary.txt
+          printf 'Production initfs: %s\n' "$initfs_image" \
+            | tee -a armv7-virtio-gpu-summary.txt
+          printf 'The pinned base initfs driver table must declare 1AF4:1050.\n' \
+            | tee -a armv7-virtio-gpu-summary.txt
+
       - name: Upload build evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -161,3 +180,4 @@ jobs:
             armv7-rust-cfg.txt
             orbital-elf-header.txt
             armv7-build-summary.txt
+            armv7-virtio-gpu-summary.txt
