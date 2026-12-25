@@ -64,25 +64,25 @@ The libc work is a stack rather than a single compiler-flags PR:
   rollback race harness. Its workflow passed compile checks, but its C
   pthread harness was not executed inside the guest. The related bootloader
   guest run checked out the PR #3 Relibc commit, not PR #4's head.
-- [relibc PR #5](https://github.com/danimesq/relibc/pull/5) prepares target
-  compiler names and hard-float flags on a branch based on `main`. It is
-  not the runtime backend line.
+- [relibc PR #5](https://github.com/danimesq/relibc/pull/5) was merged into
+  `main` at `58f758ddfb8f9390b90c21efc7fa1bfa5f84a588`. Its five original
+  commits and timestamps are preserved.
 - [relibc PR #6](https://github.com/danimesq/relibc/pull/6) is stacked on
-  PR #3. It derives a temporary Redox target from Rust's
-  `armv7-unknown-linux-gnueabihf` specification, aligns C flags, and adds
-  generated AArch32 `sys/user.h` declarations. Its complete hard-float
+  PR #3. It adds generated AArch32 `sys/user.h` declarations and the
+  temporary hard-float target-spec validation bridge. The #2/#3/#4/#6 branch
+  lineages were synchronized using two-parent merge commits; PR #6 inherits
+  the original PR #5 commit chain rather than repeating its effective
+  `config.mk` and `build.rs` changes. Its complete hard-float
   cross-check passed in [GitHub Actions run #193](https://github.com/danimesq/relibc/actions/runs/51805358521)
   and passed again with the Redox LLVM triple in
   [run #199](https://github.com/danimesq/relibc/actions/runs/51805991191):
   `redox-rt` check, production `relibc` check, static `librelibc.a` build,
   cbindgen header generation, ARM C layout checks and formatting all passed.
-  The latest head adds full `struct user` size/offset assertions and corrects
-  `u_ar0` to its ARM UAPI address-sized integer type; the exact PR head passed
-  all three jobs in [run #204](https://github.com/danimesq/relibc/actions/runs/51806355220).
-  The run includes AArch32 `redox-rt`, production Relibc `cargo check`, a
-  non-empty `librelibc.a`, generated ARM headers, C ABI assertions and TLS
-  layout regressions. These are cross-build results, not an H3 guest runtime
-  test.
+  The latest completed cross-check passed AArch32 `redox-rt`, production
+  Relibc `cargo check`, a non-empty `librelibc.a`, generated ARM headers,
+  C ABI assertions and TLS layout regressions. These are cross-build results,
+  not an H3 guest runtime test. The synchronized merge commits preserve the
+  original PR #5 history; they are not new implementations of its changes.
 
 The initial AArch32 runtime code has a significant limitation: its signal
 entry assembly is still a stub. POSIX signal delivery is not complete. The
@@ -119,6 +119,24 @@ redoxer env cargo check --target "$TARGET"
 ```
 
 A successful Cargo check is not a runtime boot test.
+
+## 🌈 Integrated build and current CI blocker
+
+The integrated GitHub Actions workflow
+[`armv7-h3-userspace.yml`](https://github.com/danimesq/redox/blob/armv7/userspace-build-preparation-20261224/.github/workflows/armv7-h3-userspace.yml)
+performs the source-built prefix, ELF hard-float checks, minimal package
+compilation and Orbital ELF verification.
+
+The first failure was the missing `ARCH=armv7` QEMU machine selection. The
+branch now selects QEMU's H3 `orangepi-pc` model. The next run got through
+source checkout and toolchain setup, then failed while regenerating GCC's
+`c++tools/configure.ac`: the Cookbook helper requires Autoconf 2.69, but the
+Ubuntu runner supplied 2.71 and the helper consequently invoked an empty
+`COOKBOOK_AUTORECONF`. The workflow now builds a checksum-pinned Autoconf
+2.69 under a local runner prefix and checks its version before the actual
+prefix build. The current rerun must still prove the later toolchain and
+package steps; no full-prefix success is claimed yet.
+
 
 ## 🌈 Remaining acceptance gates
 
