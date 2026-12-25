@@ -148,6 +148,8 @@ endif
 
 # Automatic variables
 ROOT=$(CURDIR)
+# Make the repository's custom Redox target specs visible to rustc/Cargo.
+export RUST_TARGET_PATH=$(ROOT)/targets
 export RUST_COMPILER_RT_ROOT=$(ROOT)/rust/src/llvm-project/compiler-rt
 export TESTBIN?=
 RUNNING_IN_PODMAN=$(shell [ -f /run/.containerenv ] && echo 1 || echo 0)
