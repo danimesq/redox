@@ -18,6 +18,12 @@ dependencies = [
 script = """
 DYNAMIC_INIT
 
+# The upstream ELF backend already supports AArch32; register the Redox
+# triple with BFD, GAS and LD before configuring this cross-binutils build.
+if [ "${COOKBOOK_CROSS_GNU_TARGET:-}" = "armv7-unknown-redox" ]; then
+    python3 "${COOKBOOK_RECIPE}/patches/armv7-redox-target.py" "${COOKBOOK_SOURCE}"
+fi
+
 if [ "${COOKBOOK_HOST_SYSROOT}" = "/usr" ]; then
 # not specifying --enable-shared as it will link shared deps
 COOKBOOK_CONFIGURE_FLAGS=( --prefix=/usr --host="${GNU_TARGET}" --program-prefix="${COOKBOOK_CROSS_GNU_TARGET:-$GNU_TARGET}-" )
