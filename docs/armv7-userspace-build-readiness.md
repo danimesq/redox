@@ -23,8 +23,11 @@ Redox Rust branch `redox-2026-05-24`. It sets `Arch::Arm`, 32-bit pointers,
 - `config/armv7/ci.toml` selects the minimal core and Orbital package graph.
   The generic BIOS/UEFI bootloader recipe is excluded; H3 boot uses the
   separate production loader in `danimesq/bootloader`.
-- The Orbital package recipe fetches `danimesq/orbital` and invokes its native
-  Redox frontend with `--no-default-features` for ARMv7.
+- The Orbital package recipe fetches the prepared
+  `armv7-build-preparation-20261224` branch from `danimesq/orbital` and
+  invokes its native Redox frontend with `--no-default-features` for ARMv7.
+- The host-side Redoxer recipe fetches the prepared
+  `armv7-target-support-20261224` branch from `danimesq/redoxer`.
 - The README Ecosystem table already links Orbital to
   `https://github.com/danimesq/orbital`.
 - The relibc recipe is pointed at the hard-float/header integration branch
