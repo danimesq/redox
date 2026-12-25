@@ -1,0 +1,15 @@
+# Minimal package graph for the ARMv7 H3 userspace bring-up.
+# This resolves the core runtime plus the Orbital desktop package; it is not
+# yet a claim that the ARMv7 Rust/GCC target toolchains can build these packages.
+
+[general]
+prompt = false
+
+[packages]
+base = {}
+bootloader = {}
+kernel = {}
+orbital = {}
+redoxer = {}
+redoxfs = {}
+relibc = {}
