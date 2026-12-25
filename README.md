@@ -51,6 +51,7 @@ The repositories below identify the source locations used by this fork. Links in
 
 | Component | Repository | Maintainer |
 |---|---|---|
+| Documentation | [danimesq/book (The Redox Book)](https://github.com/danimesq/book) | **@danimesq** |
 | Kernel | [danimesq/kernel](https://github.com/danimesq/kernel) | **@danimesq** |
 | Base system and userspace drivers | [danimesq/base](https://github.com/danimesq/base) | **@danimesq** |
 | RedoxFS | [danimesq/redoxfs](https://github.com/danimesq/redoxfs) | **@danimesq** |
