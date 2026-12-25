@@ -58,11 +58,16 @@ The libc work is a stack rather than a single compiler-flags PR:
 - [relibc PR #5](https://github.com/danimesq/relibc/pull/5) prepares target
   compiler names and hard-float flags on a branch based on `main`. It is
   not the runtime backend line.
-- [relibc PR #6](https://github.com/danimesq/relibc/pull/6) is now stacked on
+- [relibc PR #6](https://github.com/danimesq/relibc/pull/6) is stacked on
   PR #3. It derives a temporary Redox target from Rust's
   `armv7-unknown-linux-gnueabihf` specification, aligns C flags, and adds
-  generated AArch32 `sys/user.h` declarations. Its CI is pending and it is
-  not yet proof that the complete libc builds.
+  generated AArch32 `sys/user.h` declarations. Its first full hard-float
+  cross-check passed in [GitHub Actions run #193](https://github.com/danimesq/relibc/actions/runs/51805358521):
+  `redox-rt` check, production `relibc` check, static `librelibc.a` build,
+  cbindgen header generation, ARM C layout checks and formatting all passed.
+  A subsequent head-only correction makes `u_fp0` an opaque `void *`;
+  run #195 is revalidating that exact head. This is cross-build evidence, not
+  an H3 guest runtime test.
 
 The initial AArch32 runtime code has a significant limitation: its signal
 entry assembly is still a stub. POSIX signal delivery is not complete. The
