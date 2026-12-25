@@ -2,10 +2,21 @@
 git = "https://github.com/danimesq/orbital.git"
 
 [build]
-template = "cargo"
+template = "custom"
 dependencies = [
     "libxkbcommon",
 ]
+script = """
+DYNAMIC_INIT
+if [ "${TARGET}" = "armv7-unknown-redox" ]; then
+    # H3's first userspace milestone uses Orbital's native Redox graphics
+    # scheme. Defer the optional Wayland server until its ARMv7 dependencies
+    # are validated independently.
+    cookbook_cargo --no-default-features
+else
+    cookbook_cargo
+fi
+"""
 
 [package]
 description = "Redox windowing and compositing system"
