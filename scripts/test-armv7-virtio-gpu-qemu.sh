@@ -128,7 +128,7 @@ def command(name, arguments=None):
             raise RuntimeError(f"QMP error: {message['error']}")
 
 command("qmp_capabilities")
-command("screendump", {"filename": os.environ["SCREENSHOT"], "format": "ppm"})
+command("screendump", {"filename": os.environ["SCREENSHOT"]})
 sock.close()
 PY
 }
