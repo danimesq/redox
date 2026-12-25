@@ -57,7 +57,7 @@ jobs:
             libncurses-dev libssl-dev libxml2-dev libzstd-dev lzip m4 make meson \
             nasm ninja-build patch patchelf perl pkg-config po4a protobuf-compiler \
             python3-dev python3-mako python3-venv python3-yaml rsync ruby scons \
-            texinfo unifdef unzip wget xxd zip zstd
+            qemu-system-arm binutils-arm-none-eabi texinfo unifdef unzip wget xxd zip zstd
 
       - name: Install pinned Autoconf 2.69 for GCC regeneration
         run: |
@@ -129,7 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
-          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
             FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
             make -j1 CONFIG_NAME=ci ARCH=armv7 repo 2>&1 \
               | tee armv7-packages.log
@@ -157,6 +157,8 @@ jobs:
             -path '*/stage/usr/lib/boot/initfs' -print -quit)"
           test -n "$gpu_driver"
           test -x "$gpu_driver"
+          test -x "$base_target/build/initfs/bin/drawbench"
+          test -f "$base_target/build/initfs/lib/init.d/50_armv7-gfx-smoke.service"
           test -n "$initfs_image"
           test -s "$initfs_image"
           printf 'VirtIO-GPU driver: %s\n' "$gpu_driver" \
@@ -171,6 +173,65 @@ jobs:
           printf 'PCI initfs table: %s\n' "$driver_table" \
             | tee -a armv7-virtio-gpu-summary.txt
           sha256sum "$initfs_image" | tee -a armv7-virtio-gpu-summary.txt
+
+      - name: Check out the production ARMv7 bootloader
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/bootloader
+          ref: armv7-kernel-handoff-abi
+          path: bootloader
+
+      - name: Check out the paired ARMv7 kernel
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/kernel
+          ref: ba95112917a539d415fb567b7384039a191ce9bf
+          path: kernel
+
+      - name: Build the production ARMv7 kernel
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          mkdir -p build/armv7
+          cargo +nightly-2026-05-24 rustc --bin kernel \
+            --manifest-path Cargo.toml \
+            --target armv7a-none-eabi --release \
+            -Z build-std=core,alloc \
+            -Z build-std-features=compiler-builtins-mem \
+            -- -C link-arg=-T -C link-arg=linkers/armv7.ld \
+               -C link-arg=-z -C link-arg=max-page-size=0x1000 \
+               --emit link=build/armv7/kernel.elf
+          test -s build/armv7/kernel.elf
+
+      - name: Build the production ARMv7 loader
+        working-directory: bootloader
+        run: |
+          set -euo pipefail
+          make TARGET=armv7a-none-eabi production-loader
+          test -s build/armv7-production-loader.elf
+
+      - name: Install matching RedoxFS 0.8 archiver
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          cargo +stable install redoxfs --version 0.8.0 --locked \
+            --no-default-features --features std,log --bin redoxfs-ar
+
+      - name: Boot ARMv7 Redox with VirtIO-GPU and verify pixels
+        env:
+          KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
+          BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
+          INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
+          REDOXFS_AR: ${{ github.workspace }}/.cargo/bin/redoxfs-ar
+          QEMU_LOG: ${{ github.workspace }}/armv7-virtio-gpu-qemu.log
+          SCREENSHOT: ${{ github.workspace }}/armv7-virtio-gpu.ppm
+          QEMU_TIMEOUT: "180"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/test-armv7-virtio-gpu-qemu.sh \
+            "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
+            "$REDOXFS_AR" "$QEMU_LOG" "$SCREENSHOT"
 
       - name: Upload build evidence
         if: always()
@@ -187,3 +248,8 @@ jobs:
             orbital-elf-header.txt
             armv7-build-summary.txt
             armv7-virtio-gpu-summary.txt
+            armv7-virtio-gpu-qemu.log
+            armv7-virtio-gpu.ppm
+            virtio-gpu-qmp.sock
+            bootloader/build/armv7-production-loader.elf
+            kernel/build/armv7/kernel.elf
