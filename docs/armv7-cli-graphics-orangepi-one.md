@@ -61,6 +61,38 @@ prove different things.
 
 ### Lane A: generic ARMv7 display and console on QEMU virt
 
+### Build and run the CLI QEMU profile
+
+From the Redox build-system checkout, after PR #4's ARMv7 toolchain and
+package recipes are ready:
+
+```sh
+export ARMV7_GFX_SMOKE=1
+export PODMAN_BUILD=0 PREFIX_BINARY=0 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0
+
+make -j1 ARCH=armv7 CONFIG_NAME=cli repo
+make -j1 ARCH=armv7 CONFIG_NAME=cli install \
+  DESTDIR="$PWD/build/armv7-cli-rootfs"
+
+bash scripts/test-armv7-cli-console-qemu.sh \
+  build/armv7/kernel.elf \
+  build/armv7-production-loader.elf \
+  build/armv7-cli-rootfs/usr/lib/boot/initfs \
+  "$HOME/.cargo/bin/redoxfs-ar" \
+  build/armv7-cli-qemu.log \
+  build/armv7-cli-scanout.ppm \
+  build/armv7-cli-rootfs
+```
+
+The exact kernel and loader artifact paths depend on the paired build output
+directories. The runner requires the production ARMv7 kernel/loader, the CLI
+rootfs and its matching InitFS, plus the RedoxFS 0.8 archiver. It first checks
+the deterministic 1280x720 KMS pattern, then types through an emulated USB
+keyboard, logs into the default `user` account, runs `ls`, opens Kibi,
+saves a test file and reads it back. It captures separate scanout, Kibi and
+console PPM files. This runner is newly added and has not yet passed a guest
+run; treat it as an acceptance harness, not as runtime evidence.
+
 Use QEMU `virt`, Cortex-A7, PCI VirtIO-GPU 2D, fixed EDID and a deterministic
 1280x720 mode. Keep the existing Base `drawbench --smoke` test as the first
 scanout gate. QMP must capture the eight color bars and black border exactly.
