@@ -1,0 +1,18 @@
+# ARMv7 graphical CLI profile.
+#
+# Inherits the established Minimal package set: coreutils, extrautils, Ion,
+# package management, Kibi, grep and procps. This profile deliberately does
+# not install Orbital, OrbTerm, OrbUtils or desktop artwork.
+#
+# The generic bootloader recipe is not the H3 boot path. The production H3
+# loader is built from danimesq/bootloader and assembled with the board image.
+
+include = ["minimal.toml"]
+
+[general]
+prompt = false
+filesystem_size = 196
+
+[packages]
+bootloader = "ignore"
+redoxfs = {}
