@@ -88,7 +88,7 @@ jobs:
                   index += 1
               if index == len(lines):
                   raise SystemExit(f"unterminated Python heredoc in {path}")
-              compile("\\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
+              compile("\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
               checked += 1
               index += 1
           if checked != 4:
