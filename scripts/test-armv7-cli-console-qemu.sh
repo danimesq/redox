@@ -288,7 +288,7 @@ def key(*codes):
         "keys": [{"type": "qcode", "data": code} for code in codes],
         "hold-time": 70,
     })
-    time.sleep(0.045)
+    time.sleep(0.1)
 
 def text(value):
     for char in value:
@@ -333,6 +333,8 @@ def capture(path):
 for attempt in range(4):
     text("user")
     enter()
+    time.sleep(0.5)
+    enter()  # submit an empty password when login presents that prompt
     time.sleep(1.5)
     text("echo rduxcliok > /scheme/debug/no-preserve")
     enter()
