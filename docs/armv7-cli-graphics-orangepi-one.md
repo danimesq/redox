@@ -195,10 +195,23 @@ root filesystem.
 
 ## Packaging an Orange Pi One SD image
 
-The board-specific packer is being added in
+The board profile is selected with `BOARD=orangepi-one`, which resolves
+`config/armv7/orangepi-one/minimal.toml`. Build and install the full CLI root
+filesystem first:
+
+```sh
+export PODMAN_BUILD=0 PREFIX_BINARY=0 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0
+
+make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal repo
+make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal install \
+  DESTDIR="$PWD/build/orangepi-one-rootfs"
+```
+
+The physical-board packer is being added in
 [bootloader PR #6](https://github.com/danimesq/bootloader/pull/6). It accepts
-the kernel, InitFS, matching RedoxFS 0.8 archiver, U-Boot SPL built for
-`orangepi_one_defconfig`, the H3 production loader, and an output path:
+the kernel, InitFS, the complete installed rootfs directory, the matching
+RedoxFS 0.8 archiver, a U-Boot SPL built for `orangepi_one_defconfig`, the H3
+production loader and an output path:
 
 ```sh
 make TARGET=armv7a-none-eabi production-loader-h3
@@ -206,21 +219,24 @@ make TARGET=armv7a-none-eabi production-loader-h3
 bash scripts/build-orangepi-one-sd-image.sh \
   /path/to/kernel.elf \
   /path/to/initfs.img \
+  build/orangepi-one-rootfs \
   /path/to/redoxfs-ar \
   /path/to/orangepi-one-u-boot-sunxi-with-spl.bin \
   build/armv7-h3-production-loader.elf \
   build/orangepi-one-redox-sd.img
 ```
 
-The packer creates a 256 MiB image with the SPL at byte offset 8192, a 64 MiB
-FAT32 staging partition and a 128 MiB raw RedoxFS partition. The board-specific
-U-Boot binary must come from `orangepi_one_defconfig`; the packer does not
-build U-Boot or install a boot environment/boot script. That U-Boot build must
-already contain the `bootelf -p` command sequence required by the H3 loader.
+The packer verifies that the supplied rootfs contains Ion, Kibi, `ls` and
+`login`, and that it contains no Orbital/OrbLogin/Launcher. It copies the
+full rootfs into RedoxFS, then installs the matching kernel and InitFS under
+`/usr/lib/boot/`. It creates the 256 MiB image with the SPL at byte offset
+8192, a 64 MiB FAT32 staging partition and a 128 MiB raw RedoxFS partition.
 
-This is a reproducible packaging step, not yet a turnkey or hardware-validated
-release recipe. The first boot still uses U-Boot to stage the RedoxFS image in
-RAM, and the physical HDMI and EHCI/OHCI keyboard paths remain outstanding.
+The U-Boot binary must come from `orangepi_one_defconfig` and contain the
+documented `bootelf -p -d` H3 handoff command. The packer does not build
+U-Boot or install its boot environment/command. The current loader still
+stages RedoxFS in RAM and attaches it read-only. This is a reproducible
+packaging recipe, not yet physical boot evidence or persistent SD-root support.
 
 ## Current integration dependencies
 
