@@ -219,6 +219,26 @@ jobs:
           grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
           grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
 
+      - name: Verify the freestanding Relibc target matches ARMv7
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          text = Path("mk/prefix.mk").read_text(encoding="utf-8")
+          start = text.index("$(PREFIX)/relibc-freestanding-install:")
+          end = text.index("$(PREFIX)/gcc-install:", start)
+          block = text[start:end]
+          expected = "COOKBOOK_CROSS_TARGET=$(TARGET) COOKBOOK_CROSS_GNU_TARGET=$(GNU_TARGET)"
+          if expected not in block:
+              raise SystemExit("freestanding Relibc must use the selected Redox target and GNU target")
+          if "COOKBOOK_CROSS_TARGET=$(HOST_TARGET)" in block:
+              raise SystemExit("freestanding Relibc incorrectly selects the host architecture")
+          if "CC_$(subst -,_,$(TARGET))" not in block:
+              raise SystemExit("freestanding Relibc target-specific GCC is not configured")
+          print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
+          PY
+
       - name: Install the repository-pinned Rust toolchain
         run: |
           set -euo pipefail
