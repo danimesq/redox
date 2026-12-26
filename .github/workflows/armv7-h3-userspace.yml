@@ -251,6 +251,23 @@ jobs:
           rustc +nightly-2026-05-24 --version
           cargo +nightly-2026-05-24 --version
 
+      - name: Verify the Cookbook Redoxer selects ARMv7
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo +nightly-2026-05-24 build --release --locked --bin cookbook_redoxer
+          redoxer="$GITHUB_WORKSPACE/target/release/cookbook_redoxer"
+          resolved_target="$(TARGET=armv7-unknown-redox "$redoxer" --target)"
+          resolved_gnu_target="$(TARGET=armv7-unknown-redox "$redoxer" --gnu-target)"
+          test "$resolved_target" = "armv7-unknown-redox"
+          test "$resolved_gnu_target" = "armv7-unknown-redox"
+          if TARGET=armv7-unknown-linux-gnueabihf "$redoxer" --target >/dev/null 2>&1; then
+            echo "unsupported Linux ARM triple was accepted as a Redox target" >&2
+            exit 1
+          fi
+          printf 'Cookbook Redoxer target: %s\n' "$resolved_target"
+          printf 'Cookbook Redoxer GNU target: %s\n' "$resolved_gnu_target"
+
       - name: Build the complete ARMv7 cross-toolchain and Relibc sysroot
         run: |
           set -euo pipefail
