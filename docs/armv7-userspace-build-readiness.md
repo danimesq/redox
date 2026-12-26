@@ -122,6 +122,25 @@ A successful Cargo check is not a runtime boot test.
 
 ## 🌈 Integrated build and current CI blocker
 
+### GCC architecture-dispatch blocker found on 2026-12-26
+
+The 2026-12-25 integrated run
+[51852678881](https://github.com/danimesq/redox/actions/runs/51852678881)
+passed the Binutils mapping fixture but stopped in GCC 13.2.0 at
+\`*** Configuration armv7-unknown-redox not supported\`.
+
+The pinned Redox GCC source already has a generic \`*-*-redox*\` operating
+system stanza, but its architecture-specific \`gcc/config.gcc\` dispatch has
+no ARMv7 Redox case. Its \`libgcc/config.host\` dispatch likewise has no ARMv7
+Redox runtime stanza. The Cookbook recipe now carries an idempotent source
+patch for both tables, and CI has a fixture that applies it twice and checks
+that each ARMv7 stanza appears exactly once.
+
+This patch is only a candidate until the integrated workflow rebuilds the
+actual pinned GCC source, produces the hard-float compiler, and proceeds
+through the subsequent package and guest-runtime gates.
+
+
 The integrated GitHub Actions workflow
 [`armv7-h3-userspace.yml`](https://github.com/danimesq/redox/blob/armv7/userspace-build-preparation-20261224/.github/workflows/armv7-h3-userspace.yml)
 performs the source-built prefix, ELF hard-float checks, minimal package

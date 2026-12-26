@@ -171,6 +171,32 @@ jobs:
             *) echo "BFD/LD ARMv7 Redox target did not match" >&2; exit 1 ;;
           esac
 
+      - name: Test GCC ARMv7 Redox target patch idempotency
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/gcc-armv7-redox-fixture"
+          mkdir -p "$fixture/gcc" "$fixture/libgcc"
+
+          cat > "$fixture/gcc/config.gcc" <<'EOF'
+          aarch64-*-redox*)
+          \ttm_file="\${tm_file} elfos.h aarch64/aarch64-elf.h aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"
+          EOF
+          cat > "$fixture/libgcc/config.host" <<'EOF'
+          aarch64-*-redox*)
+          \textra_parts="$extra_parts crtfastmath.o"
+          EOF
+
+          patch=recipes/dev/gcc13/patch-armv7-redox.py
+          python3 "$patch" "$fixture"
+          python3 "$patch" "$fixture"
+
+          test "$(grep -Fc 'armv7-*-redox*)' "$fixture/gcc/config.gcc")" -eq 1
+          test "$(grep -Fc 'armv7-*-redox*)' "$fixture/libgcc/config.host")" -eq 1
+          grep -Fq 'generic-armv7-a' "$fixture/gcc/config.gcc"
+          grep -Fq 'redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
+          grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
+          grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
+
       - name: Install the repository-pinned Rust toolchain
         run: |
           set -euo pipefail
