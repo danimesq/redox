@@ -9,9 +9,16 @@ prompt = false
 
 [packages]
 base = {}
+ca-certificates = {}
+coreutils = {}
+extrautils = {}
 kernel = {}
 libxkbcommon = {}
 orbital = {}
 ion = {}
+kibi = {}
+pkgutils = {}
 redoxfs = {}
 relibc = {}
+uutils-grep = {}
+uutils-procps = {}
