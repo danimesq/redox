@@ -14,6 +14,10 @@ rustflags = []
 linker = "x86_64-unknown-redox-gcc"
 rustflags = []
 
+[target.armv7-unknown-redox]
+linker = "armv7-unknown-redox-gcc"
+rustflags = []
+
 [target.riscv64gc-unknown-redox]
 linker = "riscv64-unknown-redox-gcc"
 rustflags = []

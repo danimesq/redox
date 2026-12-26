@@ -1,0 +1,530 @@
+name: H3 ARMv7 userspace integration
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".cargo/**"
+      - ".gitlab-ci.yml"
+      - "scripts/**"
+      - "docs/**"
+      - "config/armv7/**"
+      - "mk/**"
+      - "recipes/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - ".github/workflows/armv7-h3-userspace.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: h3-armv7-userspace-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integrated-build:
+    name: Build ARMv7 prefix and minimal userspace
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+      COOKBOOK_MAKE_JOBS: "2"
+    steps:
+      - name: Check out the Redox build system
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Validate the ARMv7 QEMU acceptance runner
+        run: |
+          set -euo pipefail
+          bash -n scripts/test-armv7-virtio-gpu-qemu.sh
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("scripts/test-armv7-virtio-gpu-qemu.sh")
+          lines = path.read_text(encoding="utf-8").splitlines()
+          checked = 0
+          index = 0
+          while index < len(lines):
+              if "<<'PY'" not in lines[index]:
+                  index += 1
+                  continue
+              body = []
+              index += 1
+              while index < len(lines) and lines[index] != "PY":
+                  body.append(lines[index])
+                  index += 1
+              if index == len(lines):
+                  raise SystemExit(f"unterminated Python heredoc in {path}")
+              source = "\n".join(body)
+              compile(source, f"{path}:python-heredoc-{checked + 1}", "exec")
+              checked += 1
+              index += 1
+          if checked != 2:
+              raise SystemExit(f"expected 2 embedded Python blocks, found {checked}")
+          print(f"validated bash syntax and {checked} embedded Python blocks")
+          PY
+          bash -n scripts/test-armv7-cli-console-qemu.sh
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("scripts/test-armv7-cli-console-qemu.sh")
+          lines = path.read_text(encoding="utf-8").splitlines()
+          checked = 0
+          index = 0
+          while index < len(lines):
+              if "<<'PY'" not in lines[index]:
+                  index += 1
+                  continue
+              body = []
+              index += 1
+              while index < len(lines) and lines[index] != "PY":
+                  body.append(lines[index])
+                  index += 1
+              if index == len(lines):
+                  raise SystemExit(f"unterminated Python heredoc in {path}")
+              compile("\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
+              checked += 1
+              index += 1
+          if checked != 4:
+              raise SystemExit(f"expected 4 embedded Python blocks, found {checked}")
+          print(f"validated {checked} CLI runner Python blocks")
+          PY
+
+      - name: Free runner disk space
+        run: |
+          set -euo pipefail
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          sudo rm -rf /usr/local/share/powershell /usr/local/.ghcup
+          df -h /
+
+      - name: Install source-build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            autoconf automake autopoint bison build-essential cmake curl \
+            dos2unix expect file flex gettext git git-lfs g++ genisoimage \
+            gobject-introspection gtk-doc-tools help2man intltool libaudiofile-dev \
+            libbz2-dev libcurl4-openssl-dev libffi-dev libfuse3-dev libgdk-pixbuf-2.0-dev \
+            libglib2.0-dev libgmp-dev liblz4-dev liblzma-dev libmpc-dev libmpfr-dev \
+            libncurses-dev libssl-dev libxml2-dev libzstd-dev lzip m4 make meson \
+            nasm ninja-build patch patchelf perl pkg-config po4a protobuf-compiler \
+            python3-dev python3-mako python3-venv python3-yaml rsync ruby scons \
+            qemu-system-arm binutils-arm-none-eabi texinfo unifdef unzip wget xxd zip zstd
+
+      - name: Install pinned Autoconf 2.69 for GCC regeneration
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/autoconf-2.69.tar.gz"
+          curl --fail --location --retry 3 \
+            https://ftp.gnu.org/gnu/autoconf/autoconf-2.69.tar.gz \
+            --output "$archive"
+          echo "954bd69b391edc12d6a4a51a2dd1476543da5c6bbf05a95b59dc0dd6fd4c2969  $archive" \
+            | sha256sum --check -
+          mkdir -p "$RUNNER_TEMP/autoconf-build"
+          tar --extract --gzip --file "$archive" \
+            --directory "$RUNNER_TEMP/autoconf-build"
+          cd "$RUNNER_TEMP/autoconf-build/autoconf-2.69"
+          ./configure --prefix="$HOME/.local/autoconf-2.69"
+          make -j2
+          make install
+          echo "$HOME/.local/autoconf-2.69/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/autoconf-2.69/bin/autoreconf" --version \
+            | tee "$RUNNER_TEMP/autoreconf-version.txt"
+          grep -q '2\.69' "$RUNNER_TEMP/autoreconf-version.txt"
+
+      - name: Test ARMv7 Binutils target mapping idempotency
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/binutils-armv7-fixture"
+          mkdir -p "$fixture/bfd" "$fixture/gas" "$fixture/ld"
+
+          cat > "$fixture/bfd/config.bfd" <<'EOF'
+          case "${targ}" in
+            arm-*-phoenix*)
+              ;;
+            arm-*-kaos*)
+              ;;
+          esac
+          EOF
+          cat > "$fixture/gas/configure.tgt" <<'EOF'
+          case ${generic_target} in
+            arm-*-phoenix*) fmt=elf ;;
+            arm-*-elf) fmt=elf ;;
+            arm-*-eabi* | arm-*-rtems* | arm-*-genode*) fmt=elf em=armeabi ;;
+            arm-*-kaos*) fmt=elf ;;
+          esac
+          EOF
+          cat > "$fixture/ld/configure.tgt" <<'EOF'
+          case "${targ}" in
+            arm-*-phoenix*) targ_emul=armelf ;;
+            armeb-*-elf | armeb-*-eabi*) targ_emul=armelfb ;;
+            arm-*-elf | arm*-*-eabi* | arm-*-rtems* | arm-*-genode*) targ_emul=armelf ;;
+            arm-*-kaos*) targ_emul=armelf ;;
+          esac
+          EOF
+
+          script=recipes/dev/binutils-gdb/patches/armv7-redox-target.py
+          python3 "$script" "$fixture"
+          python3 "$script" "$fixture"
+
+          test "$(grep -Fc 'armv7-*-redox*)' "$fixture/bfd/config.bfd")" -eq 1
+          grep -Fq 'targ_defvec=arm_elf32_le_vec' "$fixture/bfd/config.bfd"
+          grep -Fq 'targ_selvecs=arm_elf32_be_vec' "$fixture/bfd/config.bfd"
+          test "$(grep -Fc 'arm-*-redox*) fmt=elf em=armeabi ;;' "$fixture/gas/configure.tgt")" -eq 1
+          test "$(grep -Fc 'armv7-*-redox*) targ_emul=armelf ;;' "$fixture/ld/configure.tgt")" -eq 1
+
+          # GAS matches the normalized CPU name, while BFD and LD match the triple.
+          cpu=armv7
+          case "$cpu" in
+            arm*) cpu_type=arm ;;
+            *) echo "unexpected ARMv7 GAS CPU normalization" >&2; exit 1 ;;
+          esac
+          generic_target="${cpu_type}-unknown-redox"
+          case "$generic_target" in
+            arm-*-redox*) ;;
+            *) echo "GAS Redox target did not match after CPU normalization" >&2; exit 1 ;;
+          esac
+          target=armv7-unknown-redox
+          case "$target" in
+            armv7-*-redox*) ;;
+            *) echo "BFD/LD ARMv7 Redox target did not match" >&2; exit 1 ;;
+          esac
+
+      - name: Test GCC ARMv7 Redox target patch idempotency
+        run: |
+          set -euo pipefail
+          fixture="$RUNNER_TEMP/gcc-armv7-redox-fixture"
+          mkdir -p "$fixture/gcc" "$fixture/libgcc"
+
+          printf 'aarch64-*-redox*)\n\ttm_file="${tm_file} elfos.h aarch64/aarch64-elf.h aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"\n' \
+            > "$fixture/gcc/config.gcc"
+          printf 'aarch64-*-redox*)\n\textra_parts="$extra_parts crtfastmath.o"\n' \
+            > "$fixture/libgcc/config.host"
+
+          patch=recipes/dev/gcc13/patch-armv7-redox.py
+          python3 "$patch" "$fixture"
+          python3 "$patch" "$fixture"
+
+          test "$(grep -Fc 'armv7-*-redox*)' "$fixture/gcc/config.gcc")" -eq 1
+          test "$(grep -Fc 'armv7-*-redox*)' "$fixture/libgcc/config.host")" -eq 1
+          grep -Fq 'generic-armv7-a' "$fixture/gcc/config.gcc"
+          grep -Fq 'redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
+          grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
+          grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
+
+      - name: Verify the freestanding Relibc target matches ARMv7
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          text = Path("mk/prefix.mk").read_text(encoding="utf-8")
+          start = text.index("$(PREFIX)/relibc-freestanding-install:")
+          end = text.index("$(PREFIX)/gcc-install:", start)
+          block = text[start:end]
+          expected = "COOKBOOK_CROSS_TARGET=$(TARGET) COOKBOOK_CROSS_GNU_TARGET=$(GNU_TARGET)"
+          if expected not in block:
+              raise SystemExit("freestanding Relibc must use the selected Redox target and GNU target")
+          if "COOKBOOK_CROSS_TARGET=$(HOST_TARGET)" in block:
+              raise SystemExit("freestanding Relibc incorrectly selects the host architecture")
+          if "CC_$(subst -,_,$(TARGET))" not in block:
+              raise SystemExit("freestanding Relibc target-specific GCC is not configured")
+          print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
+          PY
+
+      - name: Install the repository-pinned Rust toolchain
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install nightly-2026-05-24 --profile minimal \
+            --component rust-src --component rustfmt --component clippy
+          rustc +nightly-2026-05-24 --version
+          cargo +nightly-2026-05-24 --version
+
+      - name: Verify the Cookbook Redoxer selects ARMv7
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo +nightly-2026-05-24 build --release --locked --bin cookbook_redoxer
+          redoxer="$GITHUB_WORKSPACE/target/release/cookbook_redoxer"
+          resolved_target="$(TARGET=armv7-unknown-redox "$redoxer" --target)"
+          resolved_gnu_target="$(TARGET=armv7-unknown-redox "$redoxer" --gnu-target)"
+          test "$resolved_target" = "armv7-unknown-redox"
+          test "$resolved_gnu_target" = "armv7-unknown-redox"
+          if TARGET=armv7-unknown-linux-gnueabihf "$redoxer" --target >/dev/null 2>&1; then
+            echo "unsupported Linux ARM triple was accepted as a Redox target" >&2
+            exit 1
+          fi
+          printf 'Cookbook Redoxer target: %s\n' "$resolved_target"
+          printf 'Cookbook Redoxer GNU target: %s\n' "$resolved_gnu_target"
+
+      - name: Build the complete ARMv7 cross-toolchain and Relibc sysroot
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 ARCH=armv7 prefix 2>&1 | tee armv7-prefix.log
+
+      - name: Verify the produced hard-float toolchain ABI
+        run: |
+          set -euo pipefail
+          sysroot="$GITHUB_WORKSPACE/prefix/armv7-unknown-redox/sysroot"
+          cc="$sysroot/bin/armv7-unknown-redox-gcc"
+          test -x "$cc"
+          test -x "$sysroot/bin/rustc"
+          test -x "$sysroot/bin/armv7-unknown-redox-as"
+          test -x "$sysroot/bin/armv7-unknown-redox-ld"
+          test -x "$sysroot/bin/armv7-unknown-redox-objcopy"
+          test "$("$cc" -dumpmachine)" = "armv7-unknown-redox"
+
+          # Verify BFD/GAS/LD selected the ARM ELF backend for this exact triple.
+          as="$sysroot/bin/armv7-unknown-redox-as"
+          ld="$sysroot/bin/armv7-unknown-redox-ld"
+          objcopy="$sysroot/bin/armv7-unknown-redox-objcopy"
+          "$ld" -V | tee armv7-ld-emulations.txt
+          grep -q 'armelf' armv7-ld-emulations.txt
+          "$objcopy" --info | tee armv7-objcopy-formats.txt
+          grep -q 'elf32-littlearm' armv7-objcopy-formats.txt
+          cat > /tmp/armv7-binutils-probe.s <<'EOF'
+          .syntax unified
+          .cpu cortex-a7
+          .fpu neon-vfpv4
+          .eabi_attribute 28, 1
+          .text
+          .global _start
+          .type _start, %function
+          _start:
+              bx lr
+          .size _start, .-_start
+          EOF
+          "$as" -o /tmp/armv7-binutils-probe.o /tmp/armv7-binutils-probe.s
+          "$ld" -m armelf -r /tmp/armv7-binutils-probe.o \
+            -o /tmp/armv7-binutils-linked.o
+          readelf -h /tmp/armv7-binutils-linked.o \
+            | tee armv7-binutils-elf-header.txt
+          grep -q 'Class:.*ELF32' armv7-binutils-elf-header.txt
+          grep -q 'Machine:.*ARM' armv7-binutils-elf-header.txt
+
+          printf '%s\n' 'float abi_probe(float left, float right) {' \
+            '    return left + right;' '}' > /tmp/abi-probe.c
+          "$cc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard \
+            -c /tmp/abi-probe.c -o /tmp/abi-probe.o
+          readelf -h /tmp/abi-probe.o | tee armv7-elf-header.txt
+          readelf -A /tmp/abi-probe.o | tee armv7-elf-attributes.txt
+          grep -q 'Class:.*ELF32' armv7-elf-header.txt
+          grep -q 'Machine:.*ARM' armv7-elf-header.txt
+          grep -q 'Tag_ABI_VFP_args: VFP registers' armv7-elf-attributes.txt
+
+          "$sysroot/bin/rustc" --print cfg --target armv7-unknown-redox \
+            | tee armv7-rust-cfg.txt
+          grep -q 'target_arch="arm"' armv7-rust-cfg.txt
+          grep -q 'target_os="redox"' armv7-rust-cfg.txt
+
+      - name: Compile the ARMv7 minimal package graph
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=ci ARCH=armv7 repo 2>&1 \
+              | tee armv7-packages.log
+
+      - name: Verify Orbital was built for ARMv7
+        run: |
+          set -euo pipefail
+          orbital_target="recipes/gui/orbital/target/armv7-unknown-redox"
+          test -d "$orbital_target"
+          orbital_bin="$(find "$orbital_target" -type f -name orbital -perm -111 -print -quit)"
+          test -n "$orbital_bin"
+          readelf -h "$orbital_bin" | tee orbital-elf-header.txt
+          grep -q 'Class:.*ELF32' orbital-elf-header.txt
+          grep -q 'Machine:.*ARM' orbital-elf-header.txt
+          printf 'Orbital ELF: %s\n' "$orbital_bin" > armv7-build-summary.txt
+          printf 'Cross compiler: %s\n' "$(prefix/armv7-unknown-redox/sysroot/bin/armv7-unknown-redox-gcc -dumpmachine)" >> armv7-build-summary.txt
+
+      - name: Verify the VirtIO-GPU 2D driver is packaged in ARMv7 initfs
+        run: |
+          set -euo pipefail
+          base_target="recipes/core/base/target/armv7-unknown-redox"
+          gpu_driver="$(find "$base_target" -type f \
+            -path '*/build/initfs/lib/drivers/virtio-gpud' -perm -111 -print -quit)"
+          initfs_image="$(find "$base_target" -type f \
+            -path '*/stage/usr/lib/boot/initfs' -print -quit)"
+          test -n "$gpu_driver"
+          test -x "$gpu_driver"
+          test -x "$base_target/build/initfs/bin/drawbench"
+          test -f "$base_target/build/initfs/lib/init.d/50_armv7-gfx-smoke.service"
+          grep -Fq '50_armv7-gfx-smoke.service' \
+            "$base_target/build/initfs/lib/init.d/90_initfs.target"
+          grep -Fq '"--wait-for-storage"' \
+            "$base_target/build/initfs/lib/init.d/40_pcid-spawner-initfs.service"
+          grep -Fq 'requires = ["40_pcid-spawner-initfs.service"]' \
+            "$base_target/build/initfs/lib/init.d/50_rootfs.service"
+          test -n "$initfs_image"
+          test -s "$initfs_image"
+          printf 'VirtIO-GPU driver: %s\n' "$gpu_driver" \
+            | tee armv7-virtio-gpu-summary.txt
+          printf 'Production initfs: %s\n' "$initfs_image" \
+            | tee -a armv7-virtio-gpu-summary.txt
+          driver_table="$(find recipes/core/base -type f \
+            -path '*/drivers/initfs.toml' -print -quit)"
+          test -n "$driver_table"
+          grep -q 'device = 0x1050' "$driver_table"
+          grep -q 'virtio-gpud' "$driver_table"
+          printf 'PCI initfs table: %s\n' "$driver_table" \
+            | tee -a armv7-virtio-gpu-summary.txt
+          sha256sum "$initfs_image" | tee -a armv7-virtio-gpu-summary.txt
+
+      - name: Assemble the complete ARMv7 rootfs
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/armv7-rootfs"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=ci ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-rootfs" 2>&1 \
+              | tee armv7-rootfs-install.log
+          test -x armv7-rootfs/usr/bin/orbital
+          test -x armv7-rootfs/usr/bin/ion
+          test -f armv7-rootfs/usr/lib/init.d/50_orbital.service
+          test -s armv7-rootfs/usr/lib/boot/initfs
+
+          # Assemble a second rootfs from the CLI-only profile. It reuses the
+          # same compiled package graph but contains no Orbital components.
+          mkdir -p "$GITHUB_WORKSPACE/armv7-cli-rootfs"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=cli ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-cli-rootfs" 2>&1 \
+              | tee armv7-cli-rootfs-install.log
+          test -x armv7-cli-rootfs/usr/bin/ion
+          test -x armv7-cli-rootfs/usr/bin/kibi
+          test -x armv7-cli-rootfs/usr/bin/ls
+          test -x armv7-cli-rootfs/usr/bin/login
+          test -s armv7-cli-rootfs/usr/lib/boot/initfs
+          test ! -e armv7-cli-rootfs/usr/bin/orbital
+          test ! -e armv7-cli-rootfs/usr/bin/orblogin
+          test ! -e armv7-cli-rootfs/usr/bin/launcher
+          test ! -e armv7-cli-rootfs/usr/lib/init.d/20_orbital.service
+
+      - name: Check out the production ARMv7 bootloader
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/bootloader
+          ref: armv7-kernel-handoff-abi
+          path: bootloader
+
+      - name: Check out the paired ARMv7 kernel
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/kernel
+          ref: ba95112917a539d415fb567b7384039a191ce9bf
+          path: kernel
+
+      - name: Build the production ARMv7 kernel
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          mkdir -p build/armv7
+          cargo +nightly-2026-05-24 rustc --bin kernel \
+            --manifest-path Cargo.toml \
+            --target armv7a-none-eabi --release \
+            -Z build-std=core,alloc \
+            -Z build-std-features=compiler-builtins-mem \
+            -- -C link-arg=-T -C link-arg=linkers/armv7.ld \
+               -C link-arg=-z -C link-arg=max-page-size=0x1000 \
+               --emit link=build/armv7/kernel.elf
+          test -s build/armv7/kernel.elf
+
+      - name: Build the production ARMv7 loader
+        working-directory: bootloader
+        run: |
+          set -euo pipefail
+          make TARGET=armv7a-none-eabi production-loader
+          test -s build/armv7-production-loader.elf
+
+      - name: Install matching RedoxFS 0.8 archiver
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          cargo +stable install redoxfs --version 0.8.0 --locked \
+            --no-default-features --features std,log --bin redoxfs-ar
+
+      - name: Boot ARMv7 Redox with VirtIO-GPU and verify pixels
+        env:
+          KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
+          BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
+          INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
+          ROOTFS_DIR: ${{ github.workspace }}/armv7-rootfs
+          QEMU_LOG: ${{ github.workspace }}/armv7-virtio-gpu-qemu.log
+          SCREENSHOT: ${{ github.workspace }}/armv7-virtio-gpu.ppm
+          QEMU_TIMEOUT: "180"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/test-armv7-virtio-gpu-qemu.sh \
+            "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
+            "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCREENSHOT" "$ROOTFS_DIR"
+
+      - name: Boot ARMv7 CLI without Orbital and verify console input
+        env:
+          KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
+          BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
+          INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
+          ROOTFS_DIR: ${{ github.workspace }}/armv7-cli-rootfs
+          QEMU_LOG: ${{ github.workspace }}/armv7-cli-console-qemu.log
+          SCANOUT_PPM: ${{ github.workspace }}/armv7-cli-scanout.ppm
+          CLI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-console.ppm
+          KIBI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-kibi.ppm
+          QEMU_TIMEOUT: "300"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/test-armv7-cli-console-qemu.sh \
+            "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
+            "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCANOUT_PPM" "$ROOTFS_DIR"
+
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h3-armv7-userspace-build-evidence
+          if-no-files-found: warn
+          path: |
+            armv7-prefix.log
+            armv7-packages.log
+            armv7-elf-header.txt
+            armv7-elf-attributes.txt
+            armv7-binutils-elf-header.txt
+            armv7-ld-emulations.txt
+            armv7-objcopy-formats.txt
+            armv7-rust-cfg.txt
+            orbital-elf-header.txt
+            armv7-build-summary.txt
+            armv7-virtio-gpu-summary.txt
+            armv7-virtio-gpu-qemu.log
+            armv7-virtio-gpu-qemu-disk-images.sha256
+            armv7-virtio-gpu.ppm
+            armv7-virtio-gpu-orbital.ppm
+            armv7-rootfs-install.log
+            armv7-cli-rootfs-install.log
+            armv7-cli-console-qemu.log
+            armv7-cli-console-qemu-disk-images.sha256
+            armv7-cli-scanout.ppm
+            armv7-cli-console.ppm
+            armv7-cli-kibi.ppm
+            armv7-cli-qmp.sock
+            virtio-gpu-qmp.sock
+            bootloader/build/armv7-production-loader.elf
+            kernel/build/armv7/kernel.elf

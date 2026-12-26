@@ -1,0 +1,222 @@
+# 🌈 ARMv7 userspace build readiness
+
+## 🌈 Target contract
+
+The H3 userspace target is `armv7-unknown-redox`, using ARMv7-A EABI
+hard-float for Cortex-A7 with VFPv4/NEON. The target is distinct from the
+kernel's bare-metal `armv7a-none-eabi` target.
+
+The Rust target specification is carried as a source patch against the pinned
+Redox Rust branch `redox-2026-05-24`. It sets `Arch::Arm`, 32-bit pointers,
+`CfgAbi::EabiHf`, LLVM hard-float, Cortex-A7 and
+`+v7,+vfp4,+neon,+thumb2`.
+
+## 🌈 Build-system preparation
+
+- `.cargo/config.toml` declares `armv7-unknown-redox` and its GCC linker.
+- `mk/config.mk` maps `ARCH=armv7` to the Rust/GNU target and forces a
+  source-built prefix because no published ARMv7 binary prefix exists.
+- The Rust recipe applies the built-in target patch to the pinned Redox rustc.
+- LLVM enables the ARM backend for the ARMv7 prefix.
+- GCC is configured for ARMv7-A, VFPv4/NEON and EABI hard-float. The duplicate
+  ARMv7 configure blocks in this recipe have been consolidated into one.
+- `config/armv7/ci.toml` selects the minimal core and Orbital package graph.
+  The generic BIOS/UEFI bootloader recipe is excluded; H3 boot uses the
+  separate production loader in `danimesq/bootloader`.
+- The Orbital package recipe fetches the prepared
+  `armv7-build-preparation-20261224` branch from `danimesq/orbital` and
+  invokes its native Redox frontend with `--no-default-features` for ARMv7.
+- The host-side Redoxer recipe fetches the prepared
+  `armv7-target-support-20261224` branch from `danimesq/redoxer`.
+- The README Ecosystem table already links Orbital to
+  `https://github.com/danimesq/orbital`.
+
+- The generic Redox QEMU build defaults now recognize `ARCH=armv7` and
+  select QEMU's `orangepi-pc` machine model (`qemu-system-arm`, Cortex-A7,
+  four cores, 1 GiB RAM and SD storage), as documented in the
+  [QEMU Orange Pi PC machine reference](https://qemu-project.gitlab.io/qemu/system/arm/orangepi.html).
+  QEMU models the H3 as Orange Pi PC, not the physical Orange Pi One. This is
+  useful for H3 CPU, interrupt, SD/MMC and U-Boot bring-up; QEMU's Orange Pi PC
+  model does not provide HDMI/GPU/Display Engine output. The generic Redoxer
+  BIOS/UEFI runner remains explicitly unsupported for this target.
+- The relibc recipe is pointed at the hard-float/header integration branch
+  `armv7/redox-rt-hardfloat-and-user-headers-20261225`, stacked on the
+  initial AArch32 runtime work.
+
+Redoxer is a host-side build tool, not an installed target-userspace package.
+Its separate PR recognizes the ARMv7 triple, passes matching hard-float flags,
+and deliberately rejects the generic VM runner because the H3 SD/U-Boot path
+is not wired into `redoxer run/test/exec`.
+
+## 🌈 Relibc dependency and evidence boundaries
+
+The libc work is a stack rather than a single compiler-flags PR:
+
+- [relibc PR #2](https://github.com/danimesq/relibc/pull/2) adds the AArch32
+  CRT0 entry. Its successful CI builds a `armv7a-none-eabi` archive and checks
+  symbols/disassembly. That is bare-metal CRT0 evidence, not a Redox libc build.
+- [relibc PR #3](https://github.com/danimesq/relibc/pull/3) adds the first
+  AArch32 `redox-rt` backend, initial process/fork/clone shims and TLS
+  activation. Its initial cross-check used a temporary soft-float Redox
+  target derived from `armv7a-none-eabi`, so it does not establish the final
+  H3 hard-float ABI.
+- [relibc PR #4](https://github.com/danimesq/relibc/pull/4) adds an exec-stack
+  rollback race harness. Its workflow passed compile checks, but its C
+  pthread harness was not executed inside the guest. The related bootloader
+  guest run checked out the PR #3 Relibc commit, not PR #4's head.
+- [relibc PR #5](https://github.com/danimesq/relibc/pull/5) was merged into
+  `main` at `58f758ddfb8f9390b90c21efc7fa1bfa5f84a588`. Its five original
+  commits and timestamps are preserved.
+- [relibc PR #6](https://github.com/danimesq/relibc/pull/6) is stacked on
+  PR #3. It adds generated AArch32 `sys/user.h` declarations and the
+  temporary hard-float target-spec validation bridge. The #2/#3/#4/#6 branch
+  lineages were synchronized using two-parent merge commits; PR #6 inherits
+  the original PR #5 commit chain rather than repeating its effective
+  `config.mk` and `build.rs` changes. Its complete hard-float
+  cross-check passed in [GitHub Actions run #193](https://github.com/danimesq/relibc/actions/runs/51805358521)
+  and passed again with the Redox LLVM triple in
+  [run #199](https://github.com/danimesq/relibc/actions/runs/51805991191):
+  `redox-rt` check, production `relibc` check, static `librelibc.a` build,
+  cbindgen header generation, ARM C layout checks and formatting all passed.
+  The latest completed cross-check passed AArch32 `redox-rt`, production
+  Relibc `cargo check`, a non-empty `librelibc.a`, generated ARM headers,
+  C ABI assertions and TLS layout regressions. These are cross-build results,
+  not an H3 guest runtime test. The synchronized merge commits preserve the
+  original PR #5 history; they are not new implementations of its changes.
+
+The initial AArch32 runtime code has a significant limitation: its signal
+entry assembly is still a stub. POSIX signal delivery is not complete. The
+new ARM user header also exposes the legacy FPA register as three raw words
+to preserve its 12-byte storage layout; it does not provide C bitfield member
+names.
+
+## 🌈 Build commands and what they prove
+
+The source-built prefix command is:
+
+```sh
+PODMAN_BUILD=0 PREFIX_BINARY=0 make ARCH=armv7 prefix
+```
+
+This builds the Rust/LLVM/GCC prefix and then reaches the relibc recipe. Until
+the complete hard-float runtime and its ABI checks pass, this command must
+not be described as a successful full userspace toolchain build.
+
+The package graph command:
+
+```sh
+PODMAN_BUILD=0 PREFIX_BINARY=0 make CONFIG_NAME=ci ARCH=armv7 repo-tree
+```
+
+resolves the selected package graph. It does not compile each package.
+
+Once the prefix is built, Redoxer can drive a Cargo cross-check:
+
+```sh
+export TARGET=armv7-unknown-redox
+export REDOXER_TOOLCHAIN="$PWD/prefix/armv7-unknown-redox/sysroot"
+redoxer env cargo check --target "$TARGET"
+```
+
+A successful Cargo check is not a runtime boot test.
+
+## 🌈 Integrated build and current CI blocker
+
+### GCC architecture-dispatch blocker found on 2026-12-26
+
+The 2026-12-25 integrated run
+[51852678881](https://github.com/danimesq/redox/actions/runs/51852678881)
+passed the Binutils mapping fixture but stopped in GCC 13.2.0 at
+\`*** Configuration armv7-unknown-redox not supported\`.
+
+The pinned Redox GCC source already has a generic \`*-*-redox*\` operating
+system stanza, but its architecture-specific \`gcc/config.gcc\` dispatch has
+no ARMv7 Redox case. Its \`libgcc/config.host\` dispatch likewise has no ARMv7
+Redox runtime stanza. The Cookbook recipe now carries an idempotent source
+patch for both tables, and CI has a fixture that applies it twice and checks
+that each ARMv7 stanza appears exactly once.
+
+This patch is only a candidate until the integrated workflow rebuilds the
+actual pinned GCC source, produces the hard-float compiler, and proceeds
+through the subsequent package and guest-runtime gates.
+
+
+The integrated GitHub Actions workflow
+[`armv7-h3-userspace.yml`](https://github.com/danimesq/redox/blob/armv7/userspace-build-preparation-20261224/.github/workflows/armv7-h3-userspace.yml)
+performs the source-built prefix, ELF hard-float checks, minimal package
+compilation and Orbital ELF verification.
+
+The earlier QEMU machine-selection and Autoconf 2.69 blockers are corrected.
+Run [`51848775664`](https://github.com/danimesq/redox/actions/runs/51848775664)
+then passed checkout, runner syntax validation, dependencies, pinned Autoconf,
+the Binutils fixture, and the pinned Rust toolchain, but failed during the
+source-built prefix at the Binutils target-registration hook.
+
+The failure was reproduced against the exact Cookbook source revision
+`6b9878dc383725297a3ce162f70337c97a457ceb` from the pinned
+`redox-2.43.1` branch. Its `ld/configure.tgt` ARM EABI stanza contains
+additional RTEMS/Genode alternatives, so the previous regular expression
+did not match. The same source audit found two latent mapping errors:
+BFD's ARM vectors are `arm_elf32_le_vec` and `arm_elf32_be_vec`, and GAS
+normalizes `armv7` to `arm` before matching `generic_target`. The target
+patch and workflow fixture now reflect those real source semantics:
+BFD/LD match `armv7-*-redox*`, while GAS matches
+`arm-*-redox*`. The fixture also exercises the CPU normalization and
+asserts the real BFD vector names, in addition to idempotency.
+
+The corrected prefix has not yet been rebuilt. GCC hard-float, the Rust
+target, Relibc sysroot, the minimal package graph, Orbital ELF, InitFS,
+rootfs, and guest runtime remain unproven until their respective workflow
+steps complete successfully.
+
+The latest `/redox#4` workflow also extends the acceptance beyond cross-build:
+it opts into Base's deterministic VirtIO-GPU smoke, checks the driver/service
+in InitFS, installs the complete rootfs, builds the paired production kernel
+and loader, then runs QEMU `virt` with PCI VirtIO-GPU and QMP pixel checks.
+The InitFS smoke emits a marker and holds the rootfs transition briefly;
+after its first capture, the rootfs starts Orbital on VT1 with Ion, emits a
+second marker after `Orbital::open_display`, and CI captures Orbital's
+scanout separately. This code path is committed but its QEMU runtime result
+is still pending.
+
+
+## 🌈 Deterministic graphics test integration
+
+The ARMv7 Base recipe is pinned to
+`danimesq/base` revision `d084ea2191c8e5c6ec54634772a37bd61d066494`
+(the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
+That revision includes an opt-in `drawbench --smoke` mode that paints eight
+ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
+The standard Base image is unchanged unless `ARMV7_GFX_SMOKE=1` is passed.
+
+The workflow verifies the PCI driver table entry `1AF4:1050`, the packaged
+`virtio-gpud`, the smoke binary and service, and the resulting InitFS. It
+then builds the full package rootfs, boots the production ARMv7 kernel and
+loader in QEMU `virt`, checks exact framebuffer colours through QMP
+`screendump`, and waits for `ORBITAL_FIRST_FRAME_SUBMITTED`, which is emitted after a real
+window exists and Orbital's compositor redraw has run, before the second
+scanout capture. The earlier display-open marker is diagnostic only. The guest receives two independent copies of the same
+RedoxFS image: a VirtIO-MMIO boot disk for the loader and a modern PCI
+VirtIO-blk disk (`1AF4:1042`) for the userspace `virtio-blkd` driver. In the
+opt-in InitFS, pcid-spawner waits for the `disk.*` scheme and the rootfs unit
+requires that oneshot to finish before scanning for the filesystem UUID.
+The Orbital screenshot must differ from the earlier colour-bar pattern, so a
+stale framebuffer cannot satisfy the compositor gate.
+
+This proves a generic VirtIO-GPU/KMS path if it passes. It does not emulate H3
+DE2, TCON, HDMI controller or PHY. Those still require a separate H3 QEMU
+device model and real Orange Pi One acceptance.
+## 🌈 Remaining acceptance gates
+
+1. Complete and test the AArch32 signal save/restore trampoline.
+2. Build the relibc library, CRT0 and dynamic linker using one hard-float
+   target, then inspect ELF class, machine, EABI and VFP argument attributes.
+3. Run C and Rust smoke binaries linked against that relibc under the production
+   H3 boot chain in QEMU TCG.
+4. Execute the Relibc TLS and pthread tests inside that guest. Host fixture
+   controls and compile-only ARM checks do not replace this.
+5. Compile Orbital against the resulting sysroot. Running it on H3 additionally
+   requires a usable H3 DRM/framebuffer/display path and input endpoint. No
+   GPU acceleration or HDMI runtime is claimed by the current kernel IRQ work.
+
+No physical Orange Pi acceptance is claimed by these branches.

@@ -1,0 +1,24 @@
+# Minimal package graph for the ARMv7 H3 userspace bring-up.
+# The generic bootloader recipe has no ARMv7 H3 output; the production H3
+# loader is built from danimesq/bootloader. Redoxer is a host-side build tool,
+# not part of the target userspace image.
+# This resolves packages only; it does not prove the ARMv7 toolchain can build them.
+
+[general]
+prompt = false
+
+[packages]
+base = {}
+ca-certificates = {}
+coreutils = {}
+extrautils = {}
+kernel = {}
+libxkbcommon = {}
+orbital = {}
+ion = {}
+kibi = {}
+pkgutils = {}
+redoxfs = {}
+relibc = {}
+uutils-grep = {}
+uutils-procps = {}
