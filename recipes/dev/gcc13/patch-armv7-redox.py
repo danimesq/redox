@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add the missing ARMv7 Redox target cases to the pinned GCC 13.2.0 source.
+"""Add missing ARMv7 Redox target cases to the pinned GCC 13.2.0 source.
 
 The Redox GCC branch already has generic *-*-redox* handling, but its
 architecture-specific dispatch lacks ARMv7. Keep this source patch local to
@@ -14,12 +14,12 @@ from pathlib import Path
 
 GCC_MARKER = (
     'aarch64-*-redox*)\n'
-    '\ttm_file="\${tm_file} elfos.h aarch64/aarch64-elf.h '
+    '\ttm_file="${tm_file} elfos.h aarch64/aarch64-elf.h '
     'aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"'
 )
 GCC_BLOCK = """armv7-*-redox*)
 \ttm_file="elfos.h arm/unknown-elf.h arm/elf.h arm/bpabi.h arm/aout.h arm/arm.h redox.h newlib-stdint.h"
-\ttmake_file="\${tmake_file} arm/t-arm arm/t-arm-elf arm/t-bpabi"
+\ttmake_file="${tmake_file} arm/t-arm arm/t-arm-elf arm/t-bpabi"
 \ttarget_cpu_cname="generic-armv7-a"
 \tuse_gcc_stdint=wrap
 \t;;
@@ -30,12 +30,12 @@ LIBGCC_MARKER = (
     '\textra_parts="$extra_parts crtfastmath.o"'
 )
 LIBGCC_BLOCK = """armv7-*-redox*)
-\ttmake_file="\${tmake_file} arm/t-arm arm/t-elf t-fixedpoint-gnu-prefix"
-\ttmake_file="\${tmake_file} arm/t-bpabi t-crtfm"
-\ttmake_file="\${tmake_file} t-softfp-sfdf t-softfp-excl arm/t-softfp t-softfp"
-\ttm_file="\${tm_file} arm/bpabi-lib.h"
+\ttmake_file="${tmake_file} arm/t-arm arm/t-elf t-fixedpoint-gnu-prefix"
+\ttmake_file="${tmake_file} arm/t-bpabi t-crtfm"
+\ttmake_file="${tmake_file} t-softfp-sfdf t-softfp-excl arm/t-softfp t-softfp"
+\ttm_file="${tm_file} arm/bpabi-lib.h"
 \tunwind_header=config/arm/unwind-arm.h
-\textra_parts="\${extra_parts} crtfastmath.o"
+\textra_parts="${extra_parts} crtfastmath.o"
 \t;;
 """
 

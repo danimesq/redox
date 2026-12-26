@@ -177,14 +177,10 @@ jobs:
           fixture="$RUNNER_TEMP/gcc-armv7-redox-fixture"
           mkdir -p "$fixture/gcc" "$fixture/libgcc"
 
-          cat > "$fixture/gcc/config.gcc" <<'EOF'
-          aarch64-*-redox*)
-          \ttm_file="\${tm_file} elfos.h aarch64/aarch64-elf.h aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"
-          EOF
-          cat > "$fixture/libgcc/config.host" <<'EOF'
-          aarch64-*-redox*)
-          \textra_parts="$extra_parts crtfastmath.o"
-          EOF
+          printf 'aarch64-*-redox*)\n\ttm_file="${tm_file} elfos.h aarch64/aarch64-elf.h aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"\n' \
+            > "$fixture/gcc/config.gcc"
+          printf 'aarch64-*-redox*)\n\textra_parts="$extra_parts crtfastmath.o"\n' \
+            > "$fixture/libgcc/config.host"
 
           patch=recipes/dev/gcc13/patch-armv7-redox.py
           python3 "$patch" "$fixture"
