@@ -1,0 +1,19 @@
+# Orange Pi One / Allwinner H3 minimal graphical-console profile.
+#
+# This profile intentionally inherits the non-desktop Minimal userspace.
+# It is separate from QEMU virt: the H3 boot path uses the production loader
+# in danimesq/bootloader, not the generic BIOS/UEFI bootloader recipe.
+#
+# The current H3 SD layout reserves a 128 MiB raw RedoxFS partition. Keep the
+# filesystem image at or below that size; do not inherit Minimal's generic
+# 196 MiB filesystem size for this board image.
+
+include = ["../../minimal.toml"]
+
+[general]
+prompt = false
+filesystem_size = 128
+
+[packages]
+bootloader = "ignore"
+redoxfs = {}

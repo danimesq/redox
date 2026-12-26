@@ -994,7 +994,7 @@ dependencies = [
 [[package]]
 name = "redoxer"
 version = "0.2.63"
-source = "git+https://github.com/danimesq/redoxer.git?branch=armv7-cookbook-minimal-20261226#e4a3bff5545e4b7cb2243e4dab671b3a463c9145"
+source = "git+https://gitlab.redox-os.org/redox-os/redoxer.git#da7ec171322b28073c177bdf9cebbdc6049813eb"
 dependencies = [
  "anyhow",
  "dirs",
