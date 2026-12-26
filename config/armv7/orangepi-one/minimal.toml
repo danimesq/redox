@@ -8,7 +8,7 @@
 # filesystem image at or below that size; do not inherit Minimal's generic
 # 196 MiB filesystem size for this board image.
 
-include = ["minimal.toml"]
+include = ["../../minimal.toml"]
 
 [general]
 prompt = false
