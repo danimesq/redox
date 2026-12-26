@@ -251,6 +251,14 @@ jobs:
           rustc +nightly-2026-05-24 --version
           cargo +nightly-2026-05-24 --version
 
+      - name: Install pinned cbindgen host tool
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo +nightly-2026-05-24 install cbindgen --version 0.29.4 --locked
+          cbindgen --version | tee "$RUNNER_TEMP/cbindgen-version.txt"
+          grep -q '0\.29\.4' "$RUNNER_TEMP/cbindgen-version.txt"
+
       - name: Verify the Cookbook Redoxer selects ARMv7
         run: |
           set -euo pipefail
