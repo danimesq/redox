@@ -327,7 +327,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$GITHUB_WORKSPACE/armv7-rootfs"
-          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
             FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
             make -j1 CONFIG_NAME=ci ARCH=armv7 install \
               DESTDIR="$GITHUB_WORKSPACE/armv7-rootfs" 2>&1 \
@@ -336,6 +336,24 @@ jobs:
           test -x armv7-rootfs/usr/bin/ion
           test -f armv7-rootfs/usr/lib/init.d/50_orbital.service
           test -s armv7-rootfs/usr/lib/boot/initfs
+
+          # Assemble a second rootfs from the CLI-only profile. It reuses the
+          # same compiled package graph but contains no Orbital components.
+          mkdir -p "$GITHUB_WORKSPACE/armv7-cli-rootfs"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=cli ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-cli-rootfs" 2>&1 \
+              | tee armv7-cli-rootfs-install.log
+          test -x armv7-cli-rootfs/usr/bin/ion
+          test -x armv7-cli-rootfs/usr/bin/kibi
+          test -x armv7-cli-rootfs/usr/bin/ls
+          test -x armv7-cli-rootfs/usr/bin/login
+          test -s armv7-cli-rootfs/usr/lib/boot/initfs
+          test ! -e armv7-cli-rootfs/usr/bin/orbital
+          test ! -e armv7-cli-rootfs/usr/bin/orblogin
+          test ! -e armv7-cli-rootfs/usr/bin/launcher
+          test ! -e armv7-cli-rootfs/usr/lib/init.d/20_orbital.service
 
       - name: Check out the production ARMv7 bootloader
         uses: actions/checkout@v4
@@ -396,6 +414,24 @@ jobs:
             "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
             "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCREENSHOT" "$ROOTFS_DIR"
 
+      - name: Boot ARMv7 CLI without Orbital and verify console input
+        env:
+          KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
+          BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
+          INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
+          ROOTFS_DIR: ${{ github.workspace }}/armv7-cli-rootfs
+          QEMU_LOG: ${{ github.workspace }}/armv7-cli-console-qemu.log
+          SCANOUT_PPM: ${{ github.workspace }}/armv7-cli-scanout.ppm
+          CLI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-console.ppm
+          KIBI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-kibi.ppm
+          QEMU_TIMEOUT: "300"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/test-armv7-cli-console-qemu.sh \
+            "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
+            "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCANOUT_PPM" "$ROOTFS_DIR"
+
       - name: Upload build evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -419,6 +455,13 @@ jobs:
             armv7-virtio-gpu.ppm
             armv7-virtio-gpu-orbital.ppm
             armv7-rootfs-install.log
+            armv7-cli-rootfs-install.log
+            armv7-cli-console-qemu.log
+            armv7-cli-console-qemu-disk-images.sha256
+            armv7-cli-scanout.ppm
+            armv7-cli-console.ppm
+            armv7-cli-kibi.ppm
+            armv7-cli-qmp.sock
             virtio-gpu-qmp.sock
             bootloader/build/armv7-production-loader.elf
             kernel/build/armv7/kernel.elf
