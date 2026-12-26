@@ -161,6 +161,35 @@ H3 rootfs unit, verified partition/UUID selection, and a strong dependency
 on MMC readiness are still required before claiming an SD-backed persistent
 root filesystem.
 
+## Packaging an Orange Pi One SD image
+
+The board-specific packer is being added in
+[bootloader PR #6](https://github.com/danimesq/bootloader/pull/6). It accepts
+the kernel, InitFS, matching RedoxFS 0.8 archiver, U-Boot SPL built for
+`orangepi_one_defconfig`, the H3 production loader, and an output path:
+
+```sh
+make TARGET=armv7a-none-eabi production-loader-h3
+
+bash scripts/build-orangepi-one-sd-image.sh \
+  /path/to/kernel.elf \
+  /path/to/initfs.img \
+  /path/to/redoxfs-ar \
+  /path/to/orangepi-one-u-boot-sunxi-with-spl.bin \
+  build/armv7-h3-production-loader.elf \
+  build/orangepi-one-redox-sd.img
+```
+
+The packer creates a 256 MiB image with the SPL at byte offset 8192, a 64 MiB
+FAT32 staging partition and a 128 MiB raw RedoxFS partition. The board-specific
+U-Boot binary must come from `orangepi_one_defconfig`; the packer does not
+build U-Boot or install a boot environment/boot script. That U-Boot build must
+already contain the `bootelf -p` command sequence required by the H3 loader.
+
+This is a reproducible packaging step, not yet a turnkey or hardware-validated
+release recipe. The first boot still uses U-Boot to stage the RedoxFS image in
+RAM, and the physical HDMI and EHCI/OHCI keyboard paths remain outstanding.
+
 ## Current integration dependencies
 
 - [Redox ARMv7 userspace preparation, PR #4](https://github.com/danimesq/redox/pull/4)
