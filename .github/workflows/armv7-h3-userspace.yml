@@ -370,7 +370,7 @@ jobs:
               | tee -a armv7-packages.log
           # Cook the Orange Pi One Minimal board profile separately so its
           # 128 MiB RedoxFS sizing and board config are exercised by CI.
-          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
             FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
             make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal repo 2>&1 \
               | tee -a armv7-packages.log
@@ -455,7 +455,7 @@ jobs:
 
           # Assemble and inspect the Orange Pi One board-specific Minimal rootfs.
           mkdir -p "$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs"
-          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
             FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
             make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal install \
               DESTDIR="$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs" 2>&1 \
