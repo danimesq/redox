@@ -231,15 +231,15 @@ else
 	$(REPO_BIN) cook host:gcc13
 ifeq ($(TARGET),armv7-unknown-redox)
 	@echo "Checking the installed ARMv7 GCC language ABI before building Relibc/OpenLibm"
-	@target_gcc="$(GCC_TARGET)/stage/usr/bin/$(GNU_TARGET)-gcc"; \\
-		test -x "$target_gcc"; \\
-		printf '\n' | "$target_gcc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -dM -E -x c - \\
-			> "$(GCC_TARGET)/armv7-target-macros.txt"; \\
-		grep -E '^#define (__SIZEOF_LONG_DOUBLE__|__LDBL_MANT_DIG__|__DBL_MANT_DIG__) ' "$(GCC_TARGET)/armv7-target-macros.txt"; \\
-		grep -Fq '#define __SIZEOF_LONG_DOUBLE__ 8' "$(GCC_TARGET)/armv7-target-macros.txt"; \\
-		grep -Fq '#define __LDBL_MANT_DIG__ 53' "$(GCC_TARGET)/armv7-target-macros.txt"; \\
-		grep -Fq '#define __DBL_MANT_DIG__ 53' "$(GCC_TARGET)/armv7-target-macros.txt"; \\
-		printf '_Static_assert(sizeof(long double) == 8, "AAPCS32 long double must be binary64");\\n_Static_assert(__LDBL_MANT_DIG__ == 53, "AAPCS32 long double precision must be binary64");\\n' | \\
+	@target_gcc="$(GCC_TARGET)/stage/usr/bin/$(GNU_TARGET)-gcc"; \
+		test -x "$target_gcc"; \
+		printf '\n' | "$target_gcc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -dM -E -x c - \
+			> "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -E '^#define (__SIZEOF_LONG_DOUBLE__|__LDBL_MANT_DIG__|__DBL_MANT_DIG__) ' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -Fq '#define __SIZEOF_LONG_DOUBLE__ 8' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -Fq '#define __LDBL_MANT_DIG__ 53' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -Fq '#define __DBL_MANT_DIG__ 53' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		printf '_Static_assert(sizeof(long double) == 8, "AAPCS32 long double must be binary64");\n_Static_assert(__LDBL_MANT_DIG__ == 53, "AAPCS32 long double precision must be binary64");\n' | \
 			"$target_gcc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -fsyntax-only -x c -
 endif
 	cp -r "$(GCC_TARGET)/stage/usr/". "$@.partial"
