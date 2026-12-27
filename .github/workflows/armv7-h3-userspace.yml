@@ -251,6 +251,31 @@ jobs:
           rustc +nightly-2026-05-24 --version
           cargo +nightly-2026-05-24 --version
 
+      - name: Install pinned cbindgen host tool
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo +nightly-2026-05-24 install cbindgen --version 0.29.4 --locked
+          cbindgen --version | tee "$RUNNER_TEMP/cbindgen-version.txt"
+          grep -q '0\.29\.4' "$RUNNER_TEMP/cbindgen-version.txt"
+
+      - name: Verify the Cookbook Redoxer selects ARMv7
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo +nightly-2026-05-24 build --release --locked --bin cookbook_redoxer
+          redoxer="$GITHUB_WORKSPACE/target/release/cookbook_redoxer"
+          resolved_target="$(TARGET=armv7-unknown-redox "$redoxer" --target)"
+          resolved_gnu_target="$(TARGET=armv7-unknown-redox "$redoxer" --gnu-target)"
+          test "$resolved_target" = "armv7-unknown-redox"
+          test "$resolved_gnu_target" = "armv7-unknown-redox"
+          if TARGET=armv7-unknown-linux-gnueabihf "$redoxer" --target >/dev/null 2>&1; then
+            echo "unsupported Linux ARM triple was accepted as a Redox target" >&2
+            exit 1
+          fi
+          printf 'Cookbook Redoxer target: %s\n' "$resolved_target"
+          printf 'Cookbook Redoxer GNU target: %s\n' "$resolved_gnu_target"
+
       - name: Build the complete ARMv7 cross-toolchain and Relibc sysroot
         run: |
           set -euo pipefail
@@ -309,10 +334,16 @@ jobs:
           grep -q 'Machine:.*ARM' armv7-elf-header.txt
           grep -q 'Tag_ABI_VFP_args: VFP registers' armv7-elf-attributes.txt
 
+          # A second probe omits all ABI flags and verifies GCC's configured default.
+          "$cc" -c /tmp/abi-probe.c -o /tmp/abi-default-probe.o
+          readelf -A /tmp/abi-default-probe.o | tee armv7-elf-default-attributes.txt
+          grep -q 'Tag_ABI_VFP_args: VFP registers' armv7-elf-default-attributes.txt
+
           "$sysroot/bin/rustc" --print cfg --target armv7-unknown-redox \
             | tee armv7-rust-cfg.txt
           grep -q 'target_arch="arm"' armv7-rust-cfg.txt
           grep -q 'target_os="redox"' armv7-rust-cfg.txt
+          grep -q 'target_abi="eabihf"' armv7-rust-cfg.txt
 
       - name: Compile the ARMv7 minimal package graph
         run: |
@@ -322,6 +353,11 @@ jobs:
             FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
             make -j1 CONFIG_NAME=ci ARCH=armv7 repo 2>&1 \
               | tee armv7-packages.log
+          # Cook the separate Minimal CLI profile as well; install does not build packages.
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=cli ARCH=armv7 repo 2>&1 \
+              | tee -a armv7-packages.log
 
       - name: Verify Orbital was built for ARMv7
         run: |
@@ -399,7 +435,7 @@ jobs:
           test ! -e armv7-cli-rootfs/usr/bin/orbital
           test ! -e armv7-cli-rootfs/usr/bin/orblogin
           test ! -e armv7-cli-rootfs/usr/bin/launcher
-          test ! -e armv7-cli-rootfs/usr/lib/init.d/20_orbital.service
+          test ! -e armv7-cli-rootfs/usr/lib/init.d/50_orbital.service
 
       - name: Check out the production ARMv7 bootloader
         uses: actions/checkout@v4
