@@ -56,7 +56,7 @@ for forbidden in \
     "$ROOTFS_DIR/usr/bin/orbital" \
     "$ROOTFS_DIR/usr/bin/orblogin" \
     "$ROOTFS_DIR/usr/bin/launcher" \
-    "$ROOTFS_DIR/usr/lib/init.d/20_orbital"; do
+    "$ROOTFS_DIR/usr/lib/init.d/50_orbital.service"; do
     [[ ! -e "$forbidden" ]] || {
         echo "ERROR: CLI rootfs unexpectedly contains a desktop component: $forbidden" >&2
         exit 1
