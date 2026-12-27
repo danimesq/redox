@@ -75,7 +75,7 @@ timeout --kill-after=5s "${QEMU_TIMEOUT}s" "$QEMU" \
     -device virtio-blk-device,drive=boot-redoxfs \
     -drive if=none,format=raw,file="$ROOTFS_DISK_IMAGE",id=root-redoxfs \
     -device virtio-blk-pci,disable-legacy=on,drive=root-redoxfs \
-    -device virtio-gpu-pci,max_outputs=1,xres=1280,yres=720,edid=on \
+    -device virtio-gpu-pci,max_outputs=1,xres=720,yres=576,edid=on \
     -device loader,file="$BOOTLOADER_ELF",cpu-num=0 &
 QEMU_PID=$!
 
@@ -169,7 +169,7 @@ while len(tokens) < 4:
 if tokens[0] != b"P6":
     raise SystemExit(f"expected raw PPM P6, got {tokens[0]!r}")
 width, height, maximum = map(int, tokens[1:])
-if (width, height, maximum) != (1280, 720, 255):
+if (width, height, maximum) != (720, 576, 255):
     raise SystemExit(f"unexpected QEMU scanout: {width}x{height}, max={maximum}")
 pixels = data[pos:]
 if len(pixels) != width * height * 3:
@@ -180,12 +180,12 @@ PY
 
 # Phase 1: InitFS starts PCID/virtio-gpud and the drawbench oneshot holds the
 # rootfs transition while the host captures its deterministic colour bars.
-wait_for_marker "ARMV7: VIRTIO_GPU_SMOKE FRAME_SUBMITTED 1280x720" "$QEMU_TIMEOUT"
+wait_for_marker "ARMV7: VIRTIO_GPU_SMOKE FRAME_SUBMITTED 720x576" "$QEMU_TIMEOUT"
 capture_qmp "$SCREENSHOT"
 read_ppm "$SCREENSHOT" | tee "$ROOT_DIR/initial-scanout.rgb" | python3 -c '
 import sys
 pixels=sys.stdin.buffer.read()
-width,height=1280,720
+width,height=720,576
 def pixel(x,y):
     off=(y*width+x)*3
     return tuple(pixels[off:off+3])
@@ -202,7 +202,7 @@ for xy in [(4,4),(width-5,4),(4,height-5),(width-5,height-5)]:
     if pixel(*xy)!=(0,0,0):
         raise SystemExit(f"black border mismatch at {xy}: {pixel(*xy)}")
 print("VIRTIO_GPU_QMP_CAPTURE_PASS")
-print("resolution=1280x720")
+print("resolution=720x576")
 print("eight_colour_bars=PASS")
 print("black_border=PASS")
 '
@@ -217,7 +217,7 @@ import os
 import sys
 pixels=sys.stdin.buffer.read()
 previous=open(os.environ["FIRST_RGB"],"rb").read()
-width,height=1280,720
+width,height=720,576
 samples=[]
 changed=0
 for y in range(20,height,40):
