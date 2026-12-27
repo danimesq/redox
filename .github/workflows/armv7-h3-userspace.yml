@@ -212,7 +212,7 @@ jobs:
         run: |
           set -euo pipefail
           fixture="$RUNNER_TEMP/gcc-armv7-redox-fixture"
-          mkdir -p "$fixture/gcc" "$fixture/libgcc"
+          mkdir -p "$fixture/gcc/config/arm" "$fixture/libgcc"
 
           printf 'aarch64-*-redox*)\n\ttm_file="${tm_file} elfos.h aarch64/aarch64-elf.h aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"\n' \
             > "$fixture/gcc/config.gcc"
@@ -226,7 +226,8 @@ jobs:
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/gcc/config.gcc")" -eq 1
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/libgcc/config.host")" -eq 1
           grep -Fq 'generic-armv7-a' "$fixture/gcc/config.gcc"
-          grep -Fq 'redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
+          grep -Fq 'arm/redox.h redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
+          grep -Fq '#define LONG_DOUBLE_TYPE_SIZE 64' "$fixture/gcc/config/arm/redox.h"
           grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
           grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
 
@@ -355,6 +356,25 @@ jobs:
           grep -q 'target_arch="arm"' armv7-rust-cfg.txt
           grep -q 'target_os="redox"' armv7-rust-cfg.txt
           grep -q 'target_abi="eabihf"' armv7-rust-cfg.txt
+
+      - name: Verify AAPCS32 long double is binary64
+        run: |
+          set -euo pipefail
+          cc="prefix/armv7-unknown-redox/sysroot/bin/armv7-unknown-redox-gcc"
+          cat > /tmp/armv7-long-double-abi.c <<'EOF'
+          #include <float.h>
+          _Static_assert(sizeof(double) == 8, "AAPCS32 double must be binary64");
+          _Static_assert(sizeof(long double) == sizeof(double),
+                         "AAPCS32 long double must use the binary64 ABI");
+          _Static_assert(LDBL_MANT_DIG == DBL_MANT_DIG,
+                         "AAPCS32 long double precision must match double");
+          int main(void) { return 0; }
+          EOF
+          "$cc" -std=c11 -Wall -Wextra -Werror -fsyntax-only /tmp/armv7-long-double-abi.c
+          "$cc" -dM -E /tmp/armv7-long-double-abi.c > armv7-long-double-abi.txt
+          grep -Fq '__SIZEOF_LONG_DOUBLE__ 8' armv7-long-double-abi.txt
+          grep -Fq '__LDBL_MANT_DIG__ 53' armv7-long-double-abi.txt
+          grep -Fq '__DBL_MANT_DIG__ 53' armv7-long-double-abi.txt
 
       - name: Compile the ARMv7 minimal package graph
         run: |
@@ -585,6 +605,7 @@ jobs:
             armv7-ld-emulations.txt
             armv7-objcopy-formats.txt
             armv7-rust-cfg.txt
+            armv7-long-double-abi.txt
             orbital-elf-header.txt
             armv7-build-summary.txt
             armv7-virtio-gpu-summary.txt

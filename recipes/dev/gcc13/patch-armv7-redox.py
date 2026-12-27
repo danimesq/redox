@@ -18,12 +18,35 @@ GCC_MARKER = (
     'aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"'
 )
 GCC_BLOCK = """armv7-*-redox*)
-\ttm_file="elfos.h arm/unknown-elf.h arm/elf.h arm/bpabi.h arm/aout.h arm/arm.h redox.h newlib-stdint.h"
+\ttm_file="elfos.h arm/unknown-elf.h arm/elf.h arm/bpabi.h arm/aout.h arm/arm.h arm/redox.h redox.h newlib-stdint.h"
 \ttmake_file="${tmake_file} arm/t-arm arm/t-arm-elf arm/t-bpabi"
 \ttarget_cpu_cname="generic-armv7-a"
 \tuse_gcc_stdint=wrap
 \t;;
 """
+
+ARMV7_REDOX_HEADER = """/* The AAPCS32 language mapping defines long double as binary64. */
+#undef LONG_DOUBLE_TYPE_SIZE
+#define LONG_DOUBLE_TYPE_SIZE 64
+"""
+
+
+def write_once(path: Path, expected: str, label: str) -> bool:
+    """Create a generated target header, rejecting unexpected existing content."""
+    if path.exists():
+        current = path.read_text(encoding="utf-8")
+        if current != expected:
+            raise RuntimeError(
+                f"{label}: existing target header differs from the ARMv7 ABI contract"
+            )
+        print(f"{label}: ARMv7 long-double ABI header already present")
+        return False
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(expected, encoding="utf-8")
+    print(f"{label}: created ARMv7 long-double ABI header")
+    return True
+
 
 LIBGCC_MARKER = (
     'aarch64-*-redox*)\n'
@@ -79,6 +102,9 @@ def main() -> int:
     changed |= insert_once(gcc_config, GCC_MARKER, GCC_BLOCK, "gcc/config.gcc")
     changed |= insert_once(
         libgcc_config, LIBGCC_MARKER, LIBGCC_BLOCK, "libgcc/config.host"
+    )
+    changed |= write_once(
+        root / "gcc/config/arm/redox.h", ARMV7_REDOX_HEADER, "gcc/config/arm/redox.h"
     )
     print("GCC ARMv7 Redox target patch " + ("applied" if changed else "already applied"))
     return 0
