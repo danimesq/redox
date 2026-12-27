@@ -17,7 +17,8 @@ BINUTILS_TARGET=recipes/dev/binutils-gdb/target/$(HOST_TARGET)/$(TARGET)
 LIBTOOL_TARGET=recipes/dev/libtool/target/$(HOST_TARGET)
 GCC_TARGET=recipes/dev/gcc13/target/$(HOST_TARGET)/$(TARGET)
 LIBSTDCXX_TARGET=recipes/libs/libstdcxx-v3/target/$(TARGET)/$(HOST_TARGET)
-RELIBC_FREESTANDING_TARGET=recipes/core/relibc/target/$(TARGET)/$(HOST_TARGET)
+# Cookbook stages target recipes under target/$(TARGET), without a host-triple suffix.
+RELIBC_FREESTANDING_TARGET=recipes/core/relibc/target/$(TARGET)
 RELIBC_TARGET=recipes/core/relibc/target/$(TARGET)
 LLVM_TARGET=recipes/dev/llvm21/target/$(HOST_TARGET)/$(TARGET)
 LLVM_RT_TARGET=recipes/dev/llvm-rt21/target/$(TARGET)/$(HOST_TARGET)
@@ -264,6 +265,8 @@ else
 	export $(PREFIX_CONFIG) COOKBOOK_HOST_SYSROOT=/usr \
 		COOKBOOK_CROSS_TARGET=$(TARGET) COOKBOOK_CROSS_GNU_TARGET=$(GNU_TARGET) && \
 	$(REPO_BIN) cook relibc
+	test -d "$(RELIBC_FREESTANDING_TARGET)/stage/usr/include"
+	test -d "$(RELIBC_FREESTANDING_TARGET)/stage/usr/lib"
 	cp -r "$(RELIBC_FREESTANDING_TARGET)/stage/usr/". "$@.partial/$(GNU_TARGET)"
 	touch "$@.partial"
 	mv "$@.partial" "$@"
