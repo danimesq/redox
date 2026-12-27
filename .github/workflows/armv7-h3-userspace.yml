@@ -358,6 +358,12 @@ jobs:
             FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
             make -j1 CONFIG_NAME=cli ARCH=armv7 repo 2>&1 \
               | tee -a armv7-packages.log
+          # Cook the Orange Pi One Minimal board profile separately so its
+          # 128 MiB RedoxFS sizing and board config are exercised by CI.
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal repo 2>&1 \
+              | tee -a armv7-packages.log
 
       - name: Verify Orbital was built for ARMv7
         run: |
@@ -436,6 +442,23 @@ jobs:
           test ! -e armv7-cli-rootfs/usr/bin/orblogin
           test ! -e armv7-cli-rootfs/usr/bin/launcher
           test ! -e armv7-cli-rootfs/usr/lib/init.d/50_orbital.service
+
+          # Assemble and inspect the Orange Pi One board-specific Minimal rootfs.
+          mkdir -p "$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs" 2>&1 \
+              | tee armv7-orangepi-one-rootfs-install.log
+          test -x armv7-orangepi-one-rootfs/usr/bin/ion
+          test -x armv7-orangepi-one-rootfs/usr/bin/kibi
+          test -x armv7-orangepi-one-rootfs/usr/bin/ls
+          test -x armv7-orangepi-one-rootfs/usr/bin/login
+          test -s armv7-orangepi-one-rootfs/usr/lib/boot/initfs
+          test ! -e armv7-orangepi-one-rootfs/usr/bin/orbital
+          test ! -e armv7-orangepi-one-rootfs/usr/bin/orblogin
+          test ! -e armv7-orangepi-one-rootfs/usr/bin/launcher
+          test ! -e armv7-orangepi-one-rootfs/usr/lib/init.d/50_orbital.service
 
       - name: Check out the production ARMv7 bootloader
         uses: actions/checkout@v4
@@ -538,6 +561,7 @@ jobs:
             armv7-virtio-gpu-orbital.ppm
             armv7-rootfs-install.log
             armv7-cli-rootfs-install.log
+            armv7-orangepi-one-rootfs-install.log
             armv7-cli-console-qemu.log
             armv7-cli-console-qemu-disk-images.sha256
             armv7-cli-scanout.ppm
