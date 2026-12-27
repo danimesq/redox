@@ -274,6 +274,17 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
+          cp Cargo.lock "$RUNNER_TEMP/armv7-cargo-lock.before"
+          # Regenerate the resolution without --locked once so the exact
+          # manifest/feature mismatch is captured as an artifact, rather than
+          # failing with Cargo's generic --locked message.
+          cargo +nightly-2026-05-24 build --release --bin cookbook_redoxer
+          if ! cmp -s "$RUNNER_TEMP/armv7-cargo-lock.before" Cargo.lock; then
+            diff -u "$RUNNER_TEMP/armv7-cargo-lock.before" Cargo.lock \
+              | tee armv7-cargo-lock.diff || true
+            echo "::error::Cargo.lock does not match the selected Redoxer commit and feature graph"
+            exit 1
+          fi
           cargo +nightly-2026-05-24 build --release --locked --bin cookbook_redoxer
           redoxer="$GITHUB_WORKSPACE/target/release/cookbook_redoxer"
           resolved_target="$(TARGET=armv7-unknown-redox "$redoxer" --target)"
@@ -576,6 +587,8 @@ jobs:
           name: h3-armv7-userspace-build-evidence
           if-no-files-found: warn
           path: |
+            Cargo.lock
+            armv7-cargo-lock.diff
             armv7-prefix.log
             armv7-packages.log
             armv7-elf-header.txt
