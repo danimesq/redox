@@ -96,6 +96,22 @@ jobs:
           print(f"validated {checked} CLI runner Python blocks")
           PY
 
+      - name: Enforce the conservative 576p display baseline
+        run: |
+          set -euo pipefail
+          for runner in \\
+            scripts/test-armv7-virtio-gpu-qemu.sh \\
+            scripts/test-armv7-cli-console-qemu.sh; do
+            grep -Fq 'xres=720,yres=576,edid=on' "$runner"
+            grep -Fq 'FRAME_SUBMITTED 720x576' "$runner"
+            if grep -Eq 'xres=1280,yres=720|FRAME_SUBMITTED 1280x720' "$runner"; then
+              echo "default 720p mode remains in $runner" >&2
+              exit 1
+            fi
+          done
+          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
+          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base-h3/recipe.toml
+
       - name: Free runner disk space
         run: |
           set -euo pipefail
