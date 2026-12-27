@@ -242,6 +242,21 @@ jobs:
           grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
           grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
 
+      - name: Verify the ARMv7 OpenLibm binary64 patch contract
+        run: |
+          set -euo pipefail
+          patch_file="$RUNNER_TEMP/openlibm-armv7-binary64.patch"
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/danimesq/relibc/armv7/redox-rt-hardfloat-and-user-headers-20261225/patches/openlibm-armv7-binary64.patch" \
+            --output "$patch_file"
+          grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
+          grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
+          grep -Fq '__LDBL_MANT_DIG__ != __DBL_MANT_DIG__' "$patch_file"
+          if grep -Fq 'LDBL_MANT_DIG == DBL_MANT_DIG' "$patch_file"; then
+            echo "OpenLibm patch still relies on float.h mantissa macros" >&2
+            exit 1
+          fi
+
       - name: Verify the freestanding Relibc target matches ARMv7
         run: |
           set -euo pipefail
