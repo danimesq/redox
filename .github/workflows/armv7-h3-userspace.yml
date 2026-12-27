@@ -201,7 +201,7 @@ jobs:
         run: |
           set -euo pipefail
           fixture="$RUNNER_TEMP/gcc-armv7-redox-fixture"
-          mkdir -p "$fixture/gcc/arm" "$fixture/libgcc"
+          mkdir -p "$fixture/gcc/config/arm" "$fixture/libgcc"
 
           printf 'aarch64-*-redox*)\n\ttm_file="${tm_file} elfos.h aarch64/aarch64-elf.h aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"\n' \
             > "$fixture/gcc/config.gcc"
@@ -216,7 +216,7 @@ jobs:
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/libgcc/config.host")" -eq 1
           grep -Fq 'generic-armv7-a' "$fixture/gcc/config.gcc"
           grep -Fq 'arm/redox.h redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
-          grep -Fq '#define LONG_DOUBLE_TYPE_SIZE 64' "$fixture/gcc/arm/redox.h"
+          grep -Fq '#define LONG_DOUBLE_TYPE_SIZE 64' "$fixture/gcc/config/arm/redox.h"
           grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
           grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
 
