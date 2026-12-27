@@ -201,7 +201,7 @@ jobs:
         run: |
           set -euo pipefail
           fixture="$RUNNER_TEMP/gcc-armv7-redox-fixture"
-          mkdir -p "$fixture/gcc" "$fixture/libgcc"
+          mkdir -p "$fixture/gcc/arm" "$fixture/libgcc"
 
           printf 'aarch64-*-redox*)\n\ttm_file="${tm_file} elfos.h aarch64/aarch64-elf.h aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"\n' \
             > "$fixture/gcc/config.gcc"
@@ -215,7 +215,8 @@ jobs:
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/gcc/config.gcc")" -eq 1
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/libgcc/config.host")" -eq 1
           grep -Fq 'generic-armv7-a' "$fixture/gcc/config.gcc"
-          grep -Fq 'redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
+          grep -Fq 'arm/redox.h redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
+          grep -Fq '#define LONG_DOUBLE_TYPE_SIZE 64' "$fixture/gcc/arm/redox.h"
           grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
           grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
 
@@ -344,6 +345,430 @@ jobs:
           grep -q 'target_arch="arm"' armv7-rust-cfg.txt
           grep -q 'target_os="redox"' armv7-rust-cfg.txt
           grep -q 'target_abi="eabihf"' armv7-rust-cfg.txt
+
+      - name: Verify AAPCS32 long double is binary64
+        run: |
+          set -euo pipefail
+          cc="prefix/armv7-unknown-redox/sysroot/bin/armv7-unknown-redox-gcc"
+          cat > /tmp/armv7-long-double-abi.c <<'EOF'
+          #include <float.h>
+          _Static_assert(sizeof(double) == 8, "AAPCS32 double must be binary64");
+          _Static_assert(sizeof(long double) == sizeof(double),
+                         "AAPCS32 long double must use the binary64 ABI");
+          _Static_assert(LDBL_MANT_DIG == DBL_MANT_DIG,
+                         "AAPCS32 long double precision must match double");
+          int main(void) { return 0; }
+          EOF
+          "$cc" -std=c11 -Wall -Wextra -Werror -fsyntax-only \
+            /tmp/armv7-long-double-abi.c
+          "$cc" -dM -E /tmp/armv7-long-double-abi.c \
+            | grep -E '^#define (__SIZEOF_LONG_DOUBLE__|__LDBL_MANT_DIG__|__DBL_MANT_DIG__)' \
+            | tee armv7-long-double-abi.txt
+          grep -q '^#define __SIZEOF_LONG_DOUBLE__ 8        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=ci ARCH=armv7 repo 2>&1 \
+              | tee armv7-packages.log
+          # Cook the separate Minimal CLI profile as well; install does not build packages.
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=cli ARCH=armv7 repo 2>&1 \
+              | tee -a armv7-packages.log
+
+      - name: Verify Orbital was built for ARMv7
+        run: |
+          set -euo pipefail
+          orbital_target="recipes/gui/orbital/target/armv7-unknown-redox"
+          test -d "$orbital_target"
+          orbital_bin="$(find "$orbital_target" -type f -name orbital -perm -111 -print -quit)"
+          test -n "$orbital_bin"
+          readelf -h "$orbital_bin" | tee orbital-elf-header.txt
+          grep -q 'Class:.*ELF32' orbital-elf-header.txt
+          grep -q 'Machine:.*ARM' orbital-elf-header.txt
+          printf 'Orbital ELF: %s\n' "$orbital_bin" > armv7-build-summary.txt
+          printf 'Cross compiler: %s\n' "$(prefix/armv7-unknown-redox/sysroot/bin/armv7-unknown-redox-gcc -dumpmachine)" >> armv7-build-summary.txt
+
+      - name: Verify the VirtIO-GPU 2D driver is packaged in ARMv7 initfs
+        run: |
+          set -euo pipefail
+          base_target="recipes/core/base/target/armv7-unknown-redox"
+          gpu_driver="$(find "$base_target" -type f \
+            -path '*/build/initfs/lib/drivers/virtio-gpud' -perm -111 -print -quit)"
+          initfs_image="$(find "$base_target" -type f \
+            -path '*/stage/usr/lib/boot/initfs' -print -quit)"
+          test -n "$gpu_driver"
+          test -x "$gpu_driver"
+          test -x "$base_target/build/initfs/bin/drawbench"
+          test -f "$base_target/build/initfs/lib/init.d/50_armv7-gfx-smoke.service"
+          grep -Fq '50_armv7-gfx-smoke.service' \
+            "$base_target/build/initfs/lib/init.d/90_initfs.target"
+          grep -Fq '"--wait-for-storage"' \
+            "$base_target/build/initfs/lib/init.d/40_pcid-spawner-initfs.service"
+          grep -Fq 'requires = ["40_pcid-spawner-initfs.service"]' \
+            "$base_target/build/initfs/lib/init.d/50_rootfs.service"
+          test -n "$initfs_image"
+          test -s "$initfs_image"
+          printf 'VirtIO-GPU driver: %s\n' "$gpu_driver" \
+            | tee armv7-virtio-gpu-summary.txt
+          printf 'Production initfs: %s\n' "$initfs_image" \
+            | tee -a armv7-virtio-gpu-summary.txt
+          driver_table="$(find recipes/core/base -type f \
+            -path '*/drivers/initfs.toml' -print -quit)"
+          test -n "$driver_table"
+          grep -q 'device = 0x1050' "$driver_table"
+          grep -q 'virtio-gpud' "$driver_table"
+          printf 'PCI initfs table: %s\n' "$driver_table" \
+            | tee -a armv7-virtio-gpu-summary.txt
+          sha256sum "$initfs_image" | tee -a armv7-virtio-gpu-summary.txt
+
+      - name: Assemble the complete ARMv7 rootfs
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/armv7-rootfs"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=ci ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-rootfs" 2>&1 \
+              | tee armv7-rootfs-install.log
+          test -x armv7-rootfs/usr/bin/orbital
+          test -x armv7-rootfs/usr/bin/ion
+          test -f armv7-rootfs/usr/lib/init.d/50_orbital.service
+          test -s armv7-rootfs/usr/lib/boot/initfs
+
+          # Assemble a second rootfs from the CLI-only profile. It reuses the
+          # same compiled package graph but contains no Orbital components.
+          mkdir -p "$GITHUB_WORKSPACE/armv7-cli-rootfs"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=cli ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-cli-rootfs" 2>&1 \
+              | tee armv7-cli-rootfs-install.log
+          test -x armv7-cli-rootfs/usr/bin/ion
+          test -x armv7-cli-rootfs/usr/bin/kibi
+          test -x armv7-cli-rootfs/usr/bin/ls
+          test -x armv7-cli-rootfs/usr/bin/login
+          test -s armv7-cli-rootfs/usr/lib/boot/initfs
+          test ! -e armv7-cli-rootfs/usr/bin/orbital
+          test ! -e armv7-cli-rootfs/usr/bin/orblogin
+          test ! -e armv7-cli-rootfs/usr/bin/launcher
+          test ! -e armv7-cli-rootfs/usr/lib/init.d/50_orbital.service
+
+      - name: Check out the production ARMv7 bootloader
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/bootloader
+          ref: armv7-kernel-handoff-abi
+          path: bootloader
+
+      - name: Check out the paired ARMv7 kernel
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/kernel
+          ref: ba95112917a539d415fb567b7384039a191ce9bf
+          path: kernel
+
+      - name: Build the production ARMv7 kernel
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          mkdir -p build/armv7
+          cargo +nightly-2026-05-24 rustc --bin kernel \
+            --manifest-path Cargo.toml \
+            --target armv7a-none-eabi --release \
+            -Z build-std=core,alloc \
+            -Z build-std-features=compiler-builtins-mem \
+            -- -C link-arg=-T -C link-arg=linkers/armv7.ld \
+               -C link-arg=-z -C link-arg=max-page-size=0x1000 \
+               --emit link=build/armv7/kernel.elf
+          test -s build/armv7/kernel.elf
+
+      - name: Build the production ARMv7 loader
+        working-directory: bootloader
+        run: |
+          set -euo pipefail
+          make TARGET=armv7a-none-eabi production-loader
+          test -s build/armv7-production-loader.elf
+
+      - name: Install matching RedoxFS 0.8 archiver
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          cargo +stable install redoxfs --version 0.8.0 --locked \
+            --no-default-features --features std,log --bin redoxfs-ar
+
+      - name: Boot ARMv7 Redox with VirtIO-GPU and verify pixels
+        env:
+          KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
+          BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
+          INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
+          ROOTFS_DIR: ${{ github.workspace }}/armv7-rootfs
+          QEMU_LOG: ${{ github.workspace }}/armv7-virtio-gpu-qemu.log
+          SCREENSHOT: ${{ github.workspace }}/armv7-virtio-gpu.ppm
+          QEMU_TIMEOUT: "180"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/test-armv7-virtio-gpu-qemu.sh \
+            "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
+            "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCREENSHOT" "$ROOTFS_DIR"
+
+      - name: Boot ARMv7 CLI without Orbital and verify console input
+        env:
+          KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
+          BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
+          INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
+          ROOTFS_DIR: ${{ github.workspace }}/armv7-cli-rootfs
+          QEMU_LOG: ${{ github.workspace }}/armv7-cli-console-qemu.log
+          SCANOUT_PPM: ${{ github.workspace }}/armv7-cli-scanout.ppm
+          CLI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-console.ppm
+          KIBI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-kibi.ppm
+          QEMU_TIMEOUT: "300"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/test-armv7-cli-console-qemu.sh \
+            "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
+            "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCANOUT_PPM" "$ROOTFS_DIR"
+
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h3-armv7-userspace-build-evidence
+          if-no-files-found: warn
+          path: |
+            armv7-prefix.log
+            armv7-packages.log
+            armv7-elf-header.txt
+            armv7-elf-attributes.txt
+            armv7-binutils-elf-header.txt
+            armv7-ld-emulations.txt
+            armv7-objcopy-formats.txt
+            armv7-rust-cfg.txt
+            armv7-long-double-abi.txt
+            orbital-elf-header.txt
+            armv7-build-summary.txt
+            armv7-virtio-gpu-summary.txt
+            armv7-virtio-gpu-qemu.log
+            armv7-virtio-gpu-qemu-disk-images.sha256
+            armv7-virtio-gpu.ppm
+            armv7-virtio-gpu-orbital.ppm
+            armv7-rootfs-install.log
+            armv7-cli-rootfs-install.log
+            armv7-cli-console-qemu.log
+            armv7-cli-console-qemu-disk-images.sha256
+            armv7-cli-scanout.ppm
+            armv7-cli-console.ppm
+            armv7-cli-kibi.ppm
+            armv7-cli-qmp.sock
+            virtio-gpu-qmp.sock
+            bootloader/build/armv7-production-loader.elf
+            kernel/build/armv7/kernel.elf
+ armv7-long-double-abi.txt
+          grep -q '^#define __LDBL_MANT_DIG__ 53        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=ci ARCH=armv7 repo 2>&1 \
+              | tee armv7-packages.log
+          # Cook the separate Minimal CLI profile as well; install does not build packages.
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=cli ARCH=armv7 repo 2>&1 \
+              | tee -a armv7-packages.log
+
+      - name: Verify Orbital was built for ARMv7
+        run: |
+          set -euo pipefail
+          orbital_target="recipes/gui/orbital/target/armv7-unknown-redox"
+          test -d "$orbital_target"
+          orbital_bin="$(find "$orbital_target" -type f -name orbital -perm -111 -print -quit)"
+          test -n "$orbital_bin"
+          readelf -h "$orbital_bin" | tee orbital-elf-header.txt
+          grep -q 'Class:.*ELF32' orbital-elf-header.txt
+          grep -q 'Machine:.*ARM' orbital-elf-header.txt
+          printf 'Orbital ELF: %s\n' "$orbital_bin" > armv7-build-summary.txt
+          printf 'Cross compiler: %s\n' "$(prefix/armv7-unknown-redox/sysroot/bin/armv7-unknown-redox-gcc -dumpmachine)" >> armv7-build-summary.txt
+
+      - name: Verify the VirtIO-GPU 2D driver is packaged in ARMv7 initfs
+        run: |
+          set -euo pipefail
+          base_target="recipes/core/base/target/armv7-unknown-redox"
+          gpu_driver="$(find "$base_target" -type f \
+            -path '*/build/initfs/lib/drivers/virtio-gpud' -perm -111 -print -quit)"
+          initfs_image="$(find "$base_target" -type f \
+            -path '*/stage/usr/lib/boot/initfs' -print -quit)"
+          test -n "$gpu_driver"
+          test -x "$gpu_driver"
+          test -x "$base_target/build/initfs/bin/drawbench"
+          test -f "$base_target/build/initfs/lib/init.d/50_armv7-gfx-smoke.service"
+          grep -Fq '50_armv7-gfx-smoke.service' \
+            "$base_target/build/initfs/lib/init.d/90_initfs.target"
+          grep -Fq '"--wait-for-storage"' \
+            "$base_target/build/initfs/lib/init.d/40_pcid-spawner-initfs.service"
+          grep -Fq 'requires = ["40_pcid-spawner-initfs.service"]' \
+            "$base_target/build/initfs/lib/init.d/50_rootfs.service"
+          test -n "$initfs_image"
+          test -s "$initfs_image"
+          printf 'VirtIO-GPU driver: %s\n' "$gpu_driver" \
+            | tee armv7-virtio-gpu-summary.txt
+          printf 'Production initfs: %s\n' "$initfs_image" \
+            | tee -a armv7-virtio-gpu-summary.txt
+          driver_table="$(find recipes/core/base -type f \
+            -path '*/drivers/initfs.toml' -print -quit)"
+          test -n "$driver_table"
+          grep -q 'device = 0x1050' "$driver_table"
+          grep -q 'virtio-gpud' "$driver_table"
+          printf 'PCI initfs table: %s\n' "$driver_table" \
+            | tee -a armv7-virtio-gpu-summary.txt
+          sha256sum "$initfs_image" | tee -a armv7-virtio-gpu-summary.txt
+
+      - name: Assemble the complete ARMv7 rootfs
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/armv7-rootfs"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=ci ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-rootfs" 2>&1 \
+              | tee armv7-rootfs-install.log
+          test -x armv7-rootfs/usr/bin/orbital
+          test -x armv7-rootfs/usr/bin/ion
+          test -f armv7-rootfs/usr/lib/init.d/50_orbital.service
+          test -s armv7-rootfs/usr/lib/boot/initfs
+
+          # Assemble a second rootfs from the CLI-only profile. It reuses the
+          # same compiled package graph but contains no Orbital components.
+          mkdir -p "$GITHUB_WORKSPACE/armv7-cli-rootfs"
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=cli ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-cli-rootfs" 2>&1 \
+              | tee armv7-cli-rootfs-install.log
+          test -x armv7-cli-rootfs/usr/bin/ion
+          test -x armv7-cli-rootfs/usr/bin/kibi
+          test -x armv7-cli-rootfs/usr/bin/ls
+          test -x armv7-cli-rootfs/usr/bin/login
+          test -s armv7-cli-rootfs/usr/lib/boot/initfs
+          test ! -e armv7-cli-rootfs/usr/bin/orbital
+          test ! -e armv7-cli-rootfs/usr/bin/orblogin
+          test ! -e armv7-cli-rootfs/usr/bin/launcher
+          test ! -e armv7-cli-rootfs/usr/lib/init.d/50_orbital.service
+
+      - name: Check out the production ARMv7 bootloader
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/bootloader
+          ref: armv7-kernel-handoff-abi
+          path: bootloader
+
+      - name: Check out the paired ARMv7 kernel
+        uses: actions/checkout@v4
+        with:
+          repository: danimesq/kernel
+          ref: ba95112917a539d415fb567b7384039a191ce9bf
+          path: kernel
+
+      - name: Build the production ARMv7 kernel
+        working-directory: kernel
+        run: |
+          set -euo pipefail
+          mkdir -p build/armv7
+          cargo +nightly-2026-05-24 rustc --bin kernel \
+            --manifest-path Cargo.toml \
+            --target armv7a-none-eabi --release \
+            -Z build-std=core,alloc \
+            -Z build-std-features=compiler-builtins-mem \
+            -- -C link-arg=-T -C link-arg=linkers/armv7.ld \
+               -C link-arg=-z -C link-arg=max-page-size=0x1000 \
+               --emit link=build/armv7/kernel.elf
+          test -s build/armv7/kernel.elf
+
+      - name: Build the production ARMv7 loader
+        working-directory: bootloader
+        run: |
+          set -euo pipefail
+          make TARGET=armv7a-none-eabi production-loader
+          test -s build/armv7-production-loader.elf
+
+      - name: Install matching RedoxFS 0.8 archiver
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal
+          cargo +stable install redoxfs --version 0.8.0 --locked \
+            --no-default-features --features std,log --bin redoxfs-ar
+
+      - name: Boot ARMv7 Redox with VirtIO-GPU and verify pixels
+        env:
+          KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
+          BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
+          INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
+          ROOTFS_DIR: ${{ github.workspace }}/armv7-rootfs
+          QEMU_LOG: ${{ github.workspace }}/armv7-virtio-gpu-qemu.log
+          SCREENSHOT: ${{ github.workspace }}/armv7-virtio-gpu.ppm
+          QEMU_TIMEOUT: "180"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/test-armv7-virtio-gpu-qemu.sh \
+            "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
+            "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCREENSHOT" "$ROOTFS_DIR"
+
+      - name: Boot ARMv7 CLI without Orbital and verify console input
+        env:
+          KERNEL_ELF: ${{ github.workspace }}/kernel/build/armv7/kernel.elf
+          BOOTLOADER_ELF: ${{ github.workspace }}/bootloader/build/armv7-production-loader.elf
+          INITFS_IMAGE: ${{ github.workspace }}/recipes/core/base/target/armv7-unknown-redox/stage/usr/lib/boot/initfs
+          ROOTFS_DIR: ${{ github.workspace }}/armv7-cli-rootfs
+          QEMU_LOG: ${{ github.workspace }}/armv7-cli-console-qemu.log
+          SCANOUT_PPM: ${{ github.workspace }}/armv7-cli-scanout.ppm
+          CLI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-console.ppm
+          KIBI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-kibi.ppm
+          QEMU_TIMEOUT: "300"
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          bash scripts/test-armv7-cli-console-qemu.sh \
+            "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
+            "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCANOUT_PPM" "$ROOTFS_DIR"
+
+      - name: Upload build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h3-armv7-userspace-build-evidence
+          if-no-files-found: warn
+          path: |
+            armv7-prefix.log
+            armv7-packages.log
+            armv7-elf-header.txt
+            armv7-elf-attributes.txt
+            armv7-binutils-elf-header.txt
+            armv7-ld-emulations.txt
+            armv7-objcopy-formats.txt
+            armv7-rust-cfg.txt
+            orbital-elf-header.txt
+            armv7-build-summary.txt
+            armv7-virtio-gpu-summary.txt
+            armv7-virtio-gpu-qemu.log
+            armv7-virtio-gpu-qemu-disk-images.sha256
+            armv7-virtio-gpu.ppm
+            armv7-virtio-gpu-orbital.ppm
+            armv7-rootfs-install.log
+            armv7-cli-rootfs-install.log
+            armv7-cli-console-qemu.log
+            armv7-cli-console-qemu-disk-images.sha256
+            armv7-cli-scanout.ppm
+            armv7-cli-console.ppm
+            armv7-cli-kibi.ppm
+            armv7-cli-qmp.sock
+            virtio-gpu-qmp.sock
+            bootloader/build/armv7-production-loader.elf
+            kernel/build/armv7/kernel.elf
+ armv7-long-double-abi.txt
 
       - name: Compile the ARMv7 minimal package graph
         run: |
