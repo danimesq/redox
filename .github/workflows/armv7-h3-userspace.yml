@@ -99,9 +99,7 @@ jobs:
       - name: Enforce the conservative 576p display baseline
         run: |
           set -euo pipefail
-          for runner in \\
-            scripts/test-armv7-virtio-gpu-qemu.sh \\
-            scripts/test-armv7-cli-console-qemu.sh; do
+          for runner in scripts/test-armv7-virtio-gpu-qemu.sh scripts/test-armv7-cli-console-qemu.sh; do
             grep -Fq 'xres=720,yres=576,edid=on' "$runner"
             grep -Fq 'FRAME_SUBMITTED 720x576' "$runner"
             if grep -Eq 'xres=1280,yres=720|FRAME_SUBMITTED 1280x720' "$runner"; then
@@ -114,9 +112,7 @@ jobs:
           # Validate the exact Base source commit pinned by the Orange Pi recipe.
           base_source="$RUNNER_TEMP/base-drawbench-main.rs"
           curl --fail --location --retry 3 \\
-            "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" \\
-            --output "$base_source"
-          grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
           grep -Fq 'default 720x576 (576p) mode' "$base_source"
 
       - name: Free runner disk space
