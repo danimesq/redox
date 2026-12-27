@@ -251,28 +251,39 @@ jobs:
 
           setjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-setjmp.s"
           longjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-longjmp.s"
+          sigsetjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-sigsetjmp.s"
           setjmp_cfg="$RUNNER_TEMP/relibc-armv7-setjmp-mod.rs"
+          setjmp_header="$RUNNER_TEMP/relibc-armv7-setjmp.h"
           for spec in \
             "src/header/setjmp/impl/arm/redox_hardfloat_setjmp.s:$setjmp_asm" \
             "src/header/setjmp/impl/arm/redox_hardfloat_longjmp.s:$longjmp_asm" \
-            "src/header/setjmp/mod.rs:$setjmp_cfg"; do
+            "src/header/setjmp/impl/arm/redox_hardfloat_sigsetjmp.s:$sigsetjmp_asm" \
+            "src/header/setjmp/mod.rs:$setjmp_cfg" \
+            "include/setjmp.h:$setjmp_header"; do
             source_path="${spec%%:*}"
             output_path="${spec#*:}"
             curl --fail --location --retry 3 \
               "https://raw.githubusercontent.com/danimesq/relibc/armv7/redox-rt-hardfloat-and-user-headers-20261225/$source_path" \
               --output "$output_path"
           done
-          grep -Fq 'vstmia ip!' "$setjmp_asm"
-          grep -Fq 'd8-d15' "$setjmp_asm"
-          grep -Fq 'vldmia ip!' "$longjmp_asm"
-          grep -Fq 'd8-d15' "$longjmp_asm"
-          if grep -Fq '__hwcap' "$setjmp_asm" "$longjmp_asm"; then
+          grep -Fq "vstmia ip!,{{d8-d11}}" "$setjmp_asm"
+          grep -Fq "add ip,ip,#8" "$setjmp_asm"
+          grep -Fq "vstmia ip!,{{d12-d15}}" "$setjmp_asm"
+          grep -Fq "vldmia ip!,{{d8-d11}}" "$longjmp_asm"
+          grep -Fq "add ip,ip,#8" "$longjmp_asm"
+          grep -Fq "vldmia ip!,{{d12-d15}}" "$longjmp_asm"
+          grep -Fq "str lr,[r0,#112]" "$sigsetjmp_asm"
+          grep -Fq "str r4,[r0,#116]" "$sigsetjmp_asm"
+          grep -Fq "__sigsetjmp_tail" "$sigsetjmp_asm"
+          if grep -Fq "__hwcap" "$setjmp_asm" "$longjmp_asm" "$sigsetjmp_asm"; then
             echo "Redox hard-float setjmp must not depend on Linux __hwcap" >&2
             exit 1
           fi
-          grep -Fq 'redox_hardfloat_setjmp.s' "$setjmp_cfg"
-          grep -Fq 'redox_hardfloat_longjmp.s' "$setjmp_cfg"
-          grep -Fq 'target_feature = "vfp4"' "$setjmp_cfg"
+          grep -Fq "redox_hardfloat_setjmp.s" "$setjmp_cfg"
+          grep -Fq "redox_hardfloat_longjmp.s" "$setjmp_cfg"
+          grep -Fq "redox_hardfloat_sigsetjmp.s" "$setjmp_cfg"
+          grep -Fq "target_feature = \"vfp4\"" "$setjmp_cfg"
+          grep -Fq "typedef unsigned long long jmp_buf[20];" "$setjmp_header"
 
       - name: Verify the freestanding Relibc target matches ARMv7
         run: |
