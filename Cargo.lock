@@ -1003,9 +1003,9 @@ version = "0.2.63"
 source = "git+https://github.com/danimesq/redoxer.git?branch=armv7-target-support-20261224#4eebe8b2f319ad039a2158b354607776a4881536"
 dependencies = [
  "anyhow",
+ "base16ct",
  "dirs",
  "sha2 0.11.1",
- "base16ct",
 ]
 
 [[package]]
