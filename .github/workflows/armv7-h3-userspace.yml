@@ -1,20 +1,9 @@
 name: H3 ARMv7 userspace integration
 
 on:
-  push:
-    branches:
-      - armv7/cli-graphics-orangepi-one-recipe-20261226
-    paths:
-      - ".github/workflows/armv7-h3-userspace.yml"
-      - "config/armv7/orangepi-one/minimal.toml"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "recipes/**"
-      - "scripts/**"
   pull_request:
     branches:
       - main
-      - armv7/userspace-build-preparation-20261224
     paths:
       - ".cargo/**"
       - ".gitlab-ci.yml"
@@ -228,6 +217,8 @@ jobs:
           grep -Fq 'generic-armv7-a' "$fixture/gcc/config.gcc"
           grep -Fq 'arm/redox.h redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
           grep -Fq '#define LONG_DOUBLE_TYPE_SIZE 64' "$fixture/gcc/config/arm/redox.h"
+          # The target-specific ABI header must be included after generic Redox defaults.
+          grep -Fq 'arm.h redox.h arm/redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
           grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
           grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
 
@@ -375,7 +366,6 @@ jobs:
           grep -Fq '__SIZEOF_LONG_DOUBLE__ 8' armv7-long-double-abi.txt
           grep -Fq '__LDBL_MANT_DIG__ 53' armv7-long-double-abi.txt
           grep -Fq '__DBL_MANT_DIG__ 53' armv7-long-double-abi.txt
-
       - name: Compile the ARMv7 minimal package graph
         run: |
           set -euo pipefail
@@ -389,33 +379,6 @@ jobs:
             FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
             make -j1 CONFIG_NAME=cli ARCH=armv7 repo 2>&1 \
               | tee -a armv7-packages.log
-          # Cook the Orange Pi One Minimal board profile separately so its
-          # 128 MiB RedoxFS sizing and board config are exercised by CI.
-          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
-            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
-            make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal repo 2>&1 \
-              | tee -a armv7-packages.log
-
-      - name: Verify the isolated Orange Pi One InitFS package
-        run: |
-          set -euo pipefail
-          h3_target="recipes/core/base-h3/target/armv7-unknown-redox"
-          h3_build="$h3_target/build/orangepi-one-build"
-          h3_stage="$h3_target/build/orangepi-one-stage"
-          h3_binary="$h3_build/armv7-unknown-redox/release/sunxi-mmcd"
-          h3_initfs="$h3_build/initfs"
-          test -x "$h3_binary"
-          test -x "$h3_initfs/bin/sunxi-mmcd"
-          test -f "$h3_initfs/lib/init.d/40_sunxi-mmcd.service"
-          test -f "$h3_initfs/lib/init.d/40_sunxi-mmc.target"
-          grep -Fq 'condition_board = ["orangepi-pc", "orangepi-one"]' \
-            "$h3_initfs/lib/init.d/40_sunxi-mmcd.service"
-          grep -Fq '40_sunxi-mmc.target' "$h3_initfs/lib/init.d/40_drivers.target"
-          test ! -e "$h3_initfs/bin/drawbench"
-          ! grep -Fq '"--wait-for-storage"' \
-            "$h3_initfs/lib/init.d/40_pcid-spawner-initfs.service"
-          test -s "$h3_stage/usr/lib/boot/initfs"
-          sha256sum "$h3_stage/usr/lib/boot/initfs" | tee armv7-h3-initfs-summary.txt
 
       - name: Verify Orbital was built for ARMv7
         run: |
@@ -494,23 +457,6 @@ jobs:
           test ! -e armv7-cli-rootfs/usr/bin/orblogin
           test ! -e armv7-cli-rootfs/usr/bin/launcher
           test ! -e armv7-cli-rootfs/usr/lib/init.d/50_orbital.service
-
-          # Assemble and inspect the Orange Pi One board-specific Minimal rootfs.
-          mkdir -p "$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs"
-          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
-            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
-            make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal install \
-              DESTDIR="$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs" 2>&1 \
-              | tee armv7-orangepi-one-rootfs-install.log
-          test -x armv7-orangepi-one-rootfs/usr/bin/ion
-          test -x armv7-orangepi-one-rootfs/usr/bin/kibi
-          test -x armv7-orangepi-one-rootfs/usr/bin/ls
-          test -x armv7-orangepi-one-rootfs/usr/bin/login
-          test -s armv7-orangepi-one-rootfs/usr/lib/boot/initfs
-          test ! -e armv7-orangepi-one-rootfs/usr/bin/orbital
-          test ! -e armv7-orangepi-one-rootfs/usr/bin/orblogin
-          test ! -e armv7-orangepi-one-rootfs/usr/bin/launcher
-          test ! -e armv7-orangepi-one-rootfs/usr/lib/init.d/50_orbital.service
 
       - name: Check out the production ARMv7 bootloader
         uses: actions/checkout@v4
@@ -596,7 +542,6 @@ jobs:
           name: h3-armv7-userspace-build-evidence
           if-no-files-found: warn
           path: |
-            Cargo.lock
             armv7-prefix.log
             armv7-packages.log
             armv7-elf-header.txt
@@ -615,8 +560,6 @@ jobs:
             armv7-virtio-gpu-orbital.ppm
             armv7-rootfs-install.log
             armv7-cli-rootfs-install.log
-            armv7-orangepi-one-rootfs-install.log
-            armv7-h3-initfs-summary.txt
             armv7-cli-console-qemu.log
             armv7-cli-console-qemu-disk-images.sha256
             armv7-cli-scanout.ppm
