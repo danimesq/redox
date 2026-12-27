@@ -231,7 +231,7 @@ jobs:
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/gcc/config.gcc")" -eq 1
           test "$(grep -Fc 'armv7-*-redox*)' "$fixture/libgcc/config.host")" -eq 1
           grep -Fq 'generic-armv7-a' "$fixture/gcc/config.gcc"
-          grep -Fq 'arm/redox.h redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
+          grep -Fq 'redox.h arm/redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
           grep -Fq '#define LONG_DOUBLE_TYPE_SIZE 64' "$fixture/gcc/config/arm/redox.h"
           # The target-specific ABI header must be included after generic Redox defaults.
           grep -Fq 'arm.h redox.h arm/redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
