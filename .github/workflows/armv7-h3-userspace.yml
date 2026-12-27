@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - armv7/userspace-build-preparation-20261224
     paths:
       - ".cargo/**"
       - ".gitlab-ci.yml"
