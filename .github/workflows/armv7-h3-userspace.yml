@@ -217,6 +217,8 @@ jobs:
           grep -Fq 'generic-armv7-a' "$fixture/gcc/config.gcc"
           grep -Fq 'arm/redox.h redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
           grep -Fq '#define LONG_DOUBLE_TYPE_SIZE 64' "$fixture/gcc/config/arm/redox.h"
+          # The target-specific ABI header must be included after generic Redox defaults.
+          grep -Fq 'arm.h redox.h arm/redox.h newlib-stdint.h' "$fixture/gcc/config.gcc"
           grep -Fq 'arm/bpabi-lib.h' "$fixture/libgcc/config.host"
           grep -Fq 'arm/unwind-arm.h' "$fixture/libgcc/config.host"
 
