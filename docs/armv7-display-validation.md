@@ -19,7 +19,7 @@ Do not treat either result as proof of the other.
 ## Existing Redox graphics pieces
 
 The Base revision pinned by the ARMv7 recipe,
-`d084ea2191c8e5c6ec54634772a37bd61d066494` (the head of
+`7ab2c17812bbe4c19b014e8219da4afd1e577e30` (the head of
 [danimesq/base#15](https://github.com/danimesq/base/pull/15)), contains the
 following existing production pieces plus the new opt-in smoke test:
 
@@ -49,7 +49,7 @@ but add a PCI GPU device:
 qemu-system-arm \
   -machine virt,secure=off,virtualization=off,highmem=off \
   -cpu cortex-a7 -smp 1 -m 512M \
-  -device virtio-gpu-pci,max_outputs=1,xres=1280,yres=720,edid=on \
+  -device virtio-gpu-pci,max_outputs=1,xres=720,yres=576,edid=on \
   -display vnc=127.0.0.1:1
 ```
 
@@ -59,8 +59,8 @@ small hand-written userspace smoke image. Required runtime observations:
 1. `pcid` enumerates PCI vendor/device `1AF4:1050`.
 2. `pcid-spawner` matches the initfs driver table and starts `virtio-gpud`.
 3. `virtio-gpud` negotiates VirtIO features and registers its graphics scheme.
-4. The connector reports a stable 1280x720 mode from QEMU's configured
-   `xres=1280,yres=720,edid=on` output. Pin the QEMU build and save the EDID
+4. The connector reports a stable 720x576 mode from QEMU's configured
+   `xres=720,yres=576,edid=on` output. Pin the QEMU build and save the EDID
    bytes/hash emitted by that exact version as test evidence. If the EDID
    bytes change, the test should fail visibly rather than silently accepting
    a different host-window size. QEMU 11 also supports a per-output
@@ -130,10 +130,11 @@ clock rates and register combinations deterministically. Add QTest cases for
 clock/reset prerequisites, register side effects, DMA bounds, pixel-format
 conversion, layer composition, vblank and interrupt acknowledgement.
 
-Start with fixed EDID and one conservative mode (1280x720@60 only when the
-model validates its pixel clock and timing). Add more modes later. A test
-should feed a fixed framebuffer and compare a software-computed scanout hash
-or a headless QEMU capture with a golden image.
+Start with fixed EDID and one conservative 720x576@50 (576p) mode, but only
+when the monitor/EDID advertises that timing and the model validates its pixel
+clock. Add higher modes such as 1280x720@60 only as separate, EDID-gated tests.
+A test should feed a fixed framebuffer and compare a software-computed scanout
+hash or a headless QEMU capture with a golden image.
 
 The Linux H3/H5 device tree gives the concrete register/IRQ/clock map:
 
@@ -172,7 +173,9 @@ PHY analog characteristics, connector wiring or monitor interoperability.
 The final Orange Pi One acceptance must test, on real hardware:
 
 - HPD detection and EDID reads from more than one sink.
-- 1280x720@60 timing and a known lower fallback mode.
+- 720x576@50 (576p) as the baseline when advertised by EDID; never force an
+  unsupported mode. Keep 1280x720@60 as an optional higher-mode test only
+  when the monitor advertises it.
 - stable link after cold boot, warm reboot and repeated modeset.
 - framebuffer colour bars, text, alpha composition and cursor movement.
 - hot unplug/replug recovery, suspend/resume if supported, and audio/CEC
@@ -204,7 +207,7 @@ scripts/test-armv7-virtio-gpu-qemu.sh and calls it after building the source
 prefix, full minimal rootfs, production ARMv7 kernel and production loader.
 The script performs two sequential captures:
 
-- InitFS marker VIRTIO_GPU_SMOKE FRAME_SUBMITTED 1280x720: exact colour-bar
+- InitFS marker VIRTIO_GPU_SMOKE FRAME_SUBMITTED 720x576: exact colour-bar
   and black-border checks.
 - Rootfs marker ORBITAL_DISPLAY_OPENED: capture after Orbital has opened
   its KMS display and started the Ion login command; require a visible,
@@ -242,7 +245,7 @@ all pass before GFX-1/GFX-2 can be marked accepted.
 
 | Gate | Environment | Proof |
 | --- | --- | --- |
-| GFX-1 | QEMU virt + VirtIO-GPU 2D | PCI enumeration, driver spawn, KMS scheme, 1280x720 mode and exact colour-bar/border capture |
+| GFX-1 | QEMU virt + VirtIO-GPU 2D | PCI enumeration, driver spawn, KMS scheme, 720x576 mode and exact colour-bar/border capture |
 | GFX-2 | QEMU virt + full rootfs + Orbital | Orbital open marker and second visible scanout capture |
 | H3-1 | QEMU orangepi-pc + H3 display model | H3 DE2/TCON/HDMI register-model QTests and deterministic frame output |
 | H3-2 | QEMU orangepi-pc + Redox | actual H3 display driver, connector and Orbital path |
