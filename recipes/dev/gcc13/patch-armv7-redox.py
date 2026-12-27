@@ -18,7 +18,7 @@ GCC_MARKER = (
     'aarch64/aarch64-elf-raw.h redox.h newlib-stdint.h"'
 )
 GCC_BLOCK = """armv7-*-redox*)
-\ttm_file="elfos.h arm/unknown-elf.h arm/elf.h arm/bpabi.h arm/aout.h arm/arm.h arm/redox.h redox.h newlib-stdint.h"
+\ttm_file="elfos.h arm/unknown-elf.h arm/elf.h arm/bpabi.h arm/aout.h arm/arm.h redox.h arm/redox.h newlib-stdint.h"
 \ttmake_file="${tmake_file} arm/t-arm arm/t-arm-elf arm/t-bpabi"
 \ttarget_cpu_cname="generic-armv7-a"
 \tuse_gcc_stdint=wrap
