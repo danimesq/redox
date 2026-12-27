@@ -238,6 +238,17 @@ jobs:
             exit 1
           fi
 
+          limits_config="$RUNNER_TEMP/relibc-limits-cbindgen.toml"
+          curl --fail --location --retry 3 \
+            "https://raw.githubusercontent.com/danimesq/relibc/armv7/redox-rt-hardfloat-and-user-headers-20261225/src/header/limits/cbindgen.toml" \
+            --output "$limits_config"
+          grep -Fq '#elif __SIZEOF_LONG__ == 4' "$limits_config"
+          grep -Fq '#elif __SIZEOF_LONG__ == 8' "$limits_config"
+          if grep -Eq 'defined\(__ILP32__\)|defined\(__LP64__\)' "$limits_config"; then
+            echo "Relibc limits.h still relies on data-model macros absent on ARM GCC" >&2
+            exit 1
+          fi
+
       - name: Verify the freestanding Relibc target matches ARMv7
         run: |
           set -euo pipefail
