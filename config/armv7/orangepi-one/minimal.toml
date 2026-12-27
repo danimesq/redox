@@ -17,3 +17,4 @@ filesystem_size = 128
 [packages]
 bootloader = "ignore"
 redoxfs = {}
+base-h3 = {}
