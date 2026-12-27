@@ -87,14 +87,14 @@ bash scripts/test-armv7-cli-console-qemu.sh \
 The exact kernel and loader artifact paths depend on the paired build output
 directories. The runner requires the production ARMv7 kernel/loader, the CLI
 rootfs and its matching InitFS, plus the RedoxFS 0.8 archiver. It first checks
-the deterministic 1280x720 KMS pattern, then types through an emulated USB
+the deterministic 720x576 KMS pattern, then types through an emulated USB
 keyboard, logs into the default `user` account, runs `ls`, opens Kibi,
 saves a test file and reads it back. It captures separate scanout, Kibi and
 console PPM files. This runner is newly added and has not yet passed a guest
 run; treat it as an acceptance harness, not as runtime evidence.
 
 Use QEMU `virt`, Cortex-A7, PCI VirtIO-GPU 2D, fixed EDID and a deterministic
-1280x720 mode. Keep the existing Base `drawbench --smoke` test as the first
+720x576 (576p) mode. Keep the existing Base `drawbench --smoke` test as the first
 scanout gate. QMP must capture the eight color bars and black border exactly.
 
 Then continue booting the same guest into the CLI-only rootfs. The acceptance
@@ -149,9 +149,11 @@ The physical display path still needs a real H3 display provider or a proven
 bootloader-provided framebuffer handoff. The required mode policy is:
 
 - never force 1080p;
-- select 1280x720@60 only when the connected sink's EDID advertises it;
-- otherwise choose a supported lower mode, preferring 1024x576, 800x600,
-  then 640x480;
+- use 720x576@50 (576p) as the default baseline only when the connected
+  sink's EDID advertises that timing;
+- keep 1280x720@60 as an optional higher-mode test, never the default;
+- if 576p is absent, choose a lower mode that the EDID explicitly advertises,
+  preferring 640x480, and never force an unsupported timing;
 - retain the selected EDID, mode and serial logs as test evidence.
 
 The current Base input drivers include an XHCI driver and USB HID driver.
