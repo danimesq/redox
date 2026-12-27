@@ -359,12 +359,14 @@ jobs:
                          "AAPCS32 long double precision must match double");
           int main(void) { return 0; }
           EOF
-          "$cc" -std=c11 -Wall -Wextra -Werror -fsyntax-only \
-            /tmp/armv7-long-double-abi.c
-          "$cc" -dM -E /tmp/armv7-long-double-abi.c \
-            | grep -E '^#define (__SIZEOF_LONG_DOUBLE__|__LDBL_MANT_DIG__|__DBL_MANT_DIG__)' \
-            | tee armv7-long-double-abi.txt
-          grep -q '^#define __SIZEOF_LONG_DOUBLE__ 8        run: |
+          "$cc" -std=c11 -Wall -Wextra -Werror -fsyntax-only /tmp/armv7-long-double-abi.c
+          "$cc" -dM -E /tmp/armv7-long-double-abi.c > armv7-long-double-abi.txt
+          grep -Fq '__SIZEOF_LONG_DOUBLE__ 8' armv7-long-double-abi.txt
+          grep -Fq '__LDBL_MANT_DIG__ 53' armv7-long-double-abi.txt
+          grep -Fq '__DBL_MANT_DIG__ 53' armv7-long-double-abi.txt
+
+      - name: Compile the ARMv7 minimal package graph
+        run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
           ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
