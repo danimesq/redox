@@ -3,6 +3,7 @@ description = "The Redox microkernel"
 
 [source]
 git = "https://github.com/danimesq/kernel.git"
+rev = "ba95112917a539d415fb567b7384039a191ce9bf"
 
 [build]
 template = "custom"
