@@ -233,9 +233,10 @@ print("VIRTIO_GPU_QMP_CAPTURE_PASS")
 '
 echo "PASS: ARMv7 VirtIO-GPU scanout captured before rootfs startup."
 
-# The Base smoke service holds the rootfs transition for its bounded capture
-# window. Allow it to exit and let the CLI-only rootfs start its getty.
-sleep 20
+# The second switchroot is emitted only after the rootfs service completed
+# and Init has switched its unit/configuration view to the mounted filesystem.
+# This is a real boot milestone, not a guessed delay.
+wait_for_marker "init: switchroot to /usr /etc" 120
 
 # Type through the emulated USB keyboard. Writing command output to the
 # existing debug scheme creates serial markers that CI can assert without OCR.
@@ -330,7 +331,7 @@ def capture(path):
 
 # Empty password for the configured Minimal 'user' account. Retry the login
 # handshake so a slow framebuffer/getty startup cannot silently consume input.
-for attempt in range(4):
+for attempt in range(8):
     text("user")
     enter()
     time.sleep(0.5)
@@ -347,10 +348,10 @@ else:
     )
 
 # Exercise a real utility and make its output visible in the serial evidence.
-text("ls / > /scheme/debug/no-preserve")
+text("ls / > /scheme/debug/no-preserve && echo RDUX_CLI_LS_PASS >> /scheme/debug/no-preserve")
 enter()
-if not wait_marker("usr", timeout=5):
-    raise SystemExit("ls / did not expose the root filesystem through the CLI")
+if not wait_marker("RDUX_CLI_LS_PASS", timeout=8):
+    raise SystemExit("ls / failed or the root filesystem was not readable through the CLI")
 
 # Open Kibi in the actual framebuffer console, type a line, save and quit.
 text("kibi /tmp/rdux-cli-smoke.txt")
