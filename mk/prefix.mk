@@ -19,6 +19,8 @@ GCC_TARGET=recipes/dev/gcc13/target/$(HOST_TARGET)/$(TARGET)
 LIBSTDCXX_TARGET=recipes/libs/libstdcxx-v3/target/$(TARGET)/$(HOST_TARGET)
 # Cookbook stages target recipes under target/$(TARGET), without a host-triple suffix.
 RELIBC_FREESTANDING_TARGET=recipes/core/relibc/target/$(TARGET)
+# Cookbook passes stage.tmp to recipe install scripts as COOKBOOK_STAGE.
+RELIBC_FREESTANDING_STAGE=$(RELIBC_FREESTANDING_TARGET)/stage.tmp
 RELIBC_TARGET=recipes/core/relibc/target/$(TARGET)
 LLVM_TARGET=recipes/dev/llvm21/target/$(HOST_TARGET)/$(TARGET)
 LLVM_RT_TARGET=recipes/dev/llvm-rt21/target/$(TARGET)/$(HOST_TARGET)
@@ -265,9 +267,13 @@ else
 	export $(PREFIX_CONFIG) COOKBOOK_HOST_SYSROOT=/usr \
 		COOKBOOK_CROSS_TARGET=$(TARGET) COOKBOOK_CROSS_GNU_TARGET=$(GNU_TARGET) && \
 	$(REPO_BIN) cook relibc
-	test -d "$(RELIBC_FREESTANDING_TARGET)/stage/usr/include"
-	test -d "$(RELIBC_FREESTANDING_TARGET)/stage/usr/lib"
-	cp -r "$(RELIBC_FREESTANDING_TARGET)/stage/usr/". "$@.partial/$(GNU_TARGET)"
+	# Require the complete Relibc install payload before publishing its freestanding sysroot.
+	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/include/sys/user.h"
+	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/lib/libc.a"
+	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/lib/libc.so"
+	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/lib/crt0.o"
+	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/lib/libm.a"
+	cp -r "$(RELIBC_FREESTANDING_STAGE)/usr/". "$@.partial/$(GNU_TARGET)"
 	touch "$@.partial"
 	mv "$@.partial" "$@"
 endif
