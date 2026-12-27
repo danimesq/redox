@@ -3,7 +3,7 @@ description = "Orange Pi One / Allwinner H3 board-specific InitFS"
 
 [source]
 git = "https://github.com/danimesq/base.git"
-rev = "210e1f39a5165321f5dac3397d58e4a013616a07"
+rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"
 
 [build]
 template = "custom"
