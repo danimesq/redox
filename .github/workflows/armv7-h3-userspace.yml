@@ -334,10 +334,16 @@ jobs:
           grep -q 'Machine:.*ARM' armv7-elf-header.txt
           grep -q 'Tag_ABI_VFP_args: VFP registers' armv7-elf-attributes.txt
 
+          # A second probe omits all ABI flags and verifies GCC's configured default.
+          "$cc" -c /tmp/abi-probe.c -o /tmp/abi-default-probe.o
+          readelf -A /tmp/abi-default-probe.o | tee armv7-elf-default-attributes.txt
+          grep -q 'Tag_ABI_VFP_args: VFP registers' armv7-elf-default-attributes.txt
+
           "$sysroot/bin/rustc" --print cfg --target armv7-unknown-redox \
             | tee armv7-rust-cfg.txt
           grep -q 'target_arch="arm"' armv7-rust-cfg.txt
           grep -q 'target_os="redox"' armv7-rust-cfg.txt
+          grep -q 'target_abi="eabihf"' armv7-rust-cfg.txt
 
       - name: Compile the ARMv7 minimal package graph
         run: |
@@ -347,6 +353,11 @@ jobs:
             FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
             make -j1 CONFIG_NAME=ci ARCH=armv7 repo 2>&1 \
               | tee armv7-packages.log
+          # Cook the separate Minimal CLI profile as well; install does not build packages.
+          ARMV7_GFX_SMOKE=1 PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=cli ARCH=armv7 repo 2>&1 \
+              | tee -a armv7-packages.log
 
       - name: Verify Orbital was built for ARMv7
         run: |
@@ -424,7 +435,7 @@ jobs:
           test ! -e armv7-cli-rootfs/usr/bin/orbital
           test ! -e armv7-cli-rootfs/usr/bin/orblogin
           test ! -e armv7-cli-rootfs/usr/bin/launcher
-          test ! -e armv7-cli-rootfs/usr/lib/init.d/20_orbital.service
+          test ! -e armv7-cli-rootfs/usr/lib/init.d/50_orbital.service
 
       - name: Check out the production ARMv7 bootloader
         uses: actions/checkout@v4
