@@ -102,7 +102,7 @@ timeout --kill-after=5s "${QEMU_TIMEOUT}s" "$QEMU" \
     -device virtio-blk-device,drive=boot-redoxfs \
     -drive if=none,format=raw,file="$ROOT_DISK",id=root-redoxfs \
     -device virtio-blk-pci,disable-legacy=on,drive=root-redoxfs \
-    -device virtio-gpu-pci,max_outputs=1,xres=1280,yres=720,edid=on \
+    -device virtio-gpu-pci,max_outputs=1,xres=720,yres=576,edid=on \
     -device qemu-xhci,id=xhci \
     -device usb-kbd,bus=xhci.0 \
     -device loader,file="$BOOTLOADER_ELF",cpu-num=0 &
@@ -198,7 +198,7 @@ while len(tokens) < 4:
 if tokens[0] != b"P6":
     raise SystemExit(f"expected raw PPM P6, got {tokens[0]!r}")
 width, height, maximum = map(int, tokens[1:])
-if (width, height, maximum) != (1280, 720, 255):
+if (width, height, maximum) != (720, 576, 255):
     raise SystemExit(f"unexpected QEMU scanout: {width}x{height}, max={maximum}")
 pixels = data[pos:]
 if len(pixels) != width * height * 3:
@@ -209,12 +209,12 @@ PY
 
 # Phase 1: deterministic KMS scanout, captured before the drawbench oneshot
 # releases the InitFS -> rootfs transition.
-wait_for_marker "ARMV7: VIRTIO_GPU_SMOKE FRAME_SUBMITTED 1280x720" 120
+wait_for_marker "ARMV7: VIRTIO_GPU_SMOKE FRAME_SUBMITTED 720x576" 120
 capture_qmp "$SCANOUT_PPM"
 read_ppm "$SCANOUT_PPM" | python3 -c '
 import sys
 pixels=sys.stdin.buffer.read()
-width,height=1280,720
+width,height=720,576
 def pixel(x,y):
     off=(y*width+x)*3
     return tuple(pixels[off:off+3])
@@ -386,7 +386,7 @@ python3 - "$ROOT_DIR/scanout.rgb" "$ROOT_DIR/kibi.rgb" <<'PY'
 import sys
 before = open(sys.argv[1], "rb").read()
 after = open(sys.argv[2], "rb").read()
-width, height = 1280, 720
+width, height = 720, 576
 changed = 0
 for y in range(20, height, 40):
     for x in range(20, width, 40):
