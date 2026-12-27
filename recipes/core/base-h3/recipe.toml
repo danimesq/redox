@@ -8,6 +8,7 @@ rev = "210e1f39a5165321f5dac3397d58e4a013616a07"
 [build]
 template = "custom"
 dependencies = [
+  "base",
   "redoxfs",
 ]
 script = """
