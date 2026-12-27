@@ -375,6 +375,27 @@ jobs:
             make -j1 ARCH=armv7 BOARD=orangepi-one CONFIG_NAME=minimal repo 2>&1 \
               | tee -a armv7-packages.log
 
+      - name: Verify the isolated Orange Pi One InitFS package
+        run: |
+          set -euo pipefail
+          h3_target="recipes/core/base-h3/target/armv7-unknown-redox"
+          h3_build="$h3_target/build/orangepi-one-build"
+          h3_stage="$h3_target/build/orangepi-one-stage"
+          h3_binary="$h3_build/armv7-unknown-redox/release/sunxi-mmcd"
+          h3_initfs="$h3_build/initfs"
+          test -x "$h3_binary"
+          test -x "$h3_initfs/bin/sunxi-mmcd"
+          test -f "$h3_initfs/lib/init.d/40_sunxi-mmcd.service"
+          test -f "$h3_initfs/lib/init.d/40_sunxi-mmc.target"
+          grep -Fq 'condition_board = ["orangepi-pc", "orangepi-one"]' \
+            "$h3_initfs/lib/init.d/40_sunxi-mmcd.service"
+          grep -Fq '40_sunxi-mmc.target' "$h3_initfs/lib/init.d/40_drivers.target"
+          test ! -e "$h3_initfs/bin/drawbench"
+          ! grep -Fq '"--wait-for-storage"' \
+            "$h3_initfs/lib/init.d/40_pcid-spawner-initfs.service"
+          test -s "$h3_stage/usr/lib/boot/initfs"
+          sha256sum "$h3_stage/usr/lib/boot/initfs" | tee armv7-h3-initfs-summary.txt
+
       - name: Verify Orbital was built for ARMv7
         run: |
           set -euo pipefail
@@ -572,6 +593,7 @@ jobs:
             armv7-rootfs-install.log
             armv7-cli-rootfs-install.log
             armv7-orangepi-one-rootfs-install.log
+            armv7-h3-initfs-summary.txt
             armv7-cli-console-qemu.log
             armv7-cli-console-qemu-disk-images.sha256
             armv7-cli-scanout.ppm
