@@ -1,6 +1,16 @@
 name: H3 ARMv7 userspace integration
 
 on:
+  push:
+    branches:
+      - armv7/cli-graphics-orangepi-one-recipe-20261226
+    paths:
+      - ".github/workflows/armv7-h3-userspace.yml"
+      - "config/armv7/orangepi-one/minimal.toml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "recipes/**"
+      - "scripts/**"
   pull_request:
     branches:
       - main
