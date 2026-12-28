@@ -353,6 +353,31 @@ jobs:
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
 
+      - name: Audit pinned Relibc cbindgen include configuration
+        run: |
+          set -euo pipefail
+          relibc_source="$RUNNER_TEMP/relibc-cbindgen-audit"
+          relibc_headers="$RUNNER_TEMP/relibc-cbindgen-headers"
+          audit_script="$RUNNER_TEMP/check_cbindgen_config.py"
+          git init "$relibc_source"
+          git -C "$relibc_source" remote add origin https://github.com/danimesq/relibc.git
+          fetched=0
+          for attempt in 1 2 3 4; do
+            if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
+              9181069658d9ab6e02831229fd7f0d2984abc907; then
+              fetched=1
+              break
+            fi
+            sleep "$attempt"
+          done
+          test "$fetched" -eq 1
+          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "9181069658d9ab6e02831229fd7f0d2984abc907"
+          mkdir -p "$relibc_headers"
+          git -C "$relibc_source" archive FETCH_HEAD src/header | tar -x -C "$relibc_headers"
+          git -C "$relibc_source" show FETCH_HEAD:tests/headers/check_cbindgen_config.py > "$audit_script"
+          python3 -m py_compile "$audit_script"
+          python3 "$audit_script" "$relibc_headers/src/header"
+
       - name: Install the repository-pinned Rust toolchain
         run: |
           set -euo pipefail
