@@ -126,11 +126,28 @@ jobs:
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/autoconf-2.69.tar.gz"
-          curl --fail --location --retry 3 \
-            https://ftp.gnu.org/gnu/autoconf/autoconf-2.69.tar.gz \
-            --output "$archive"
-          echo "954bd69b391edc12d6a4a51a2dd1476543da5c6bbf05a95b59dc0dd6fd4c2969  $archive" \
-            | sha256sum --check -
+          expected_sha256="954bd69b391edc12d6a4a51a2dd1476543da5c6bbf05a95b59dc0dd6fd4c2969"
+          downloaded=0
+          # Use independent HTTPS mirrors. ftp.gnu.org was unavailable from
+          # the GitHub-hosted runner; every candidate is checked against the
+          # official source archive digest before it can be extracted.
+          for url in \
+            https://mirrors.edge.kernel.org/gnu/autoconf/autoconf-2.69.tar.gz \
+            https://mirrors.ibiblio.org/gnu/autoconf/autoconf-2.69.tar.gz \
+            https://mirror.metanet.ch/gnu/autoconf/autoconf-2.69.tar.gz \
+            https://ftpmirror.gnu.org/autoconf/autoconf-2.69.tar.gz; do
+            rm -f "$archive"
+            echo "Trying pinned Autoconf source mirror: $url"
+            if curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
+              --connect-timeout 10 --max-time 45 --retry 0 "$url" --output "$archive" \
+              && printf '%s  %s\\n' "$expected_sha256" "$archive" | sha256sum --check --status; then
+              echo "Verified Autoconf 2.69 archive from $url"
+              downloaded=1
+              break
+            fi
+            echo "Mirror unavailable or archive checksum mismatch: $url" >&2
+          done
+          test "$downloaded" -eq 1
           mkdir -p "$RUNNER_TEMP/autoconf-build"
           tar --extract --gzip --file "$archive" \
             --directory "$RUNNER_TEMP/autoconf-build"
@@ -141,7 +158,7 @@ jobs:
           echo "$HOME/.local/autoconf-2.69/bin" >> "$GITHUB_PATH"
           "$HOME/.local/autoconf-2.69/bin/autoreconf" --version \
             | tee "$RUNNER_TEMP/autoreconf-version.txt"
-          grep -q '2\.69' "$RUNNER_TEMP/autoreconf-version.txt"
+          grep -q '2\\.69' "$RUNNER_TEMP/autoreconf-version.txt"
 
       - name: Test ARMv7 Binutils target mapping idempotency
         run: |
@@ -231,7 +248,7 @@ jobs:
           set -euo pipefail
           patch_file="$RUNNER_TEMP/openlibm-armv7-binary64.patch"
           curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/9181069658d9ab6e02831229fd7f0d2984abc907/patches/openlibm-armv7-binary64.patch" \
+            "https://raw.githubusercontent.com/danimesq/relibc/e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281/patches/openlibm-armv7-binary64.patch" \
             --output "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
@@ -243,7 +260,7 @@ jobs:
 
           limits_config="$RUNNER_TEMP/relibc-limits-cbindgen.toml"
           curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/9181069658d9ab6e02831229fd7f0d2984abc907/src/header/limits/cbindgen.toml" \
+            "https://raw.githubusercontent.com/danimesq/relibc/e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281/src/header/limits/cbindgen.toml" \
             --output "$limits_config"
           grep -Fq '#elif __SIZEOF_LONG__ == 4' "$limits_config"
           grep -Fq '#elif __SIZEOF_LONG__ == 8' "$limits_config"
@@ -254,21 +271,21 @@ jobs:
 
           size_t_config="$RUNNER_TEMP/relibc-size-t-cbindgen.toml"
           curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/9181069658d9ab6e02831229fd7f0d2984abc907/src/header/bits_size-t/cbindgen.toml" \
+            "https://raw.githubusercontent.com/danimesq/relibc/e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281/src/header/bits_size-t/cbindgen.toml" \
             --output "$size_t_config"
           grep -Fq 'typedef __SIZE_TYPE__ size_t;' "$size_t_config"
           grep -Fq 'exclude = ["size_t"]' "$size_t_config"
 
           header_makefile="$RUNNER_TEMP/relibc-header-check-Makefile"
           curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/9181069658d9ab6e02831229fd7f0d2984abc907/Makefile" \
+            "https://raw.githubusercontent.com/danimesq/relibc/e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281/Makefile" \
             --output "$header_makefile"
           grep -Fq 'ARMV7_RELIBC_PUBLIC_HEADERS_PASS' "$header_makefile"
           grep -Fq 'tests/armv7-public-headers.c' "$header_makefile"
 
           public_header_test="$RUNNER_TEMP/relibc-armv7-public-headers.c"
           curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/9181069658d9ab6e02831229fd7f0d2984abc907/tests/armv7-public-headers.c" \
+            "https://raw.githubusercontent.com/danimesq/relibc/e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281/tests/armv7-public-headers.c" \
             --output "$public_header_test"
           grep -Fq '#include <string.h>' "$public_header_test"
 
@@ -286,7 +303,7 @@ jobs:
             source_path="${spec%%:*}"
             output_path="${spec#*:}"
             curl --fail --location --retry 3 \
-              "https://raw.githubusercontent.com/danimesq/relibc/9181069658d9ab6e02831229fd7f0d2984abc907/$source_path" \
+              "https://raw.githubusercontent.com/danimesq/relibc/e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281/$source_path" \
               --output "$output_path"
           done
           grep -Fq "vstmia ip!,{{d8-d11}}" "$setjmp_asm"
@@ -329,7 +346,7 @@ jobs:
           if expected_stage not in text:
               raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
           recipe = Path("recipes/core/relibc/recipe.toml").read_text(encoding="utf-8")
-          if 'rev = "9181069658d9ab6e02831229fd7f0d2984abc907"' not in recipe:
+          if 'rev = "e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281"' not in recipe:
               raise SystemExit("Relibc must be pinned to the audited public-header contract revision")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
@@ -345,14 +362,14 @@ jobs:
           fetched=0
           for attempt in 1 2 3 4; do
             if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
-              9181069658d9ab6e02831229fd7f0d2984abc907; then
+              e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281; then
               fetched=1
               break
             fi
             sleep "$attempt"
           done
           test "$fetched" -eq 1
-          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "9181069658d9ab6e02831229fd7f0d2984abc907"
+          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281"
           mkdir -p "$relibc_headers"
           git -C "$relibc_source" archive FETCH_HEAD src/header | tar -x -C "$relibc_headers"
           git -C "$relibc_source" show FETCH_HEAD:tests/headers/check_cbindgen_config.py > "$audit_script"
