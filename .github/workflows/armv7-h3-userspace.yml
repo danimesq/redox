@@ -140,7 +140,7 @@ jobs:
             echo "Trying pinned Autoconf source mirror: $url"
             if curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
               --connect-timeout 10 --max-time 45 --retry 0 "$url" --output "$archive" \
-              && printf '%s  %s\\n' "$expected_sha256" "$archive" | sha256sum --check --status; then
+              && printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --status; then
               echo "Verified Autoconf 2.69 archive from $url"
               downloaded=1
               break
@@ -158,7 +158,7 @@ jobs:
           echo "$HOME/.local/autoconf-2.69/bin" >> "$GITHUB_PATH"
           "$HOME/.local/autoconf-2.69/bin/autoreconf" --version \
             | tee "$RUNNER_TEMP/autoreconf-version.txt"
-          grep -q '2\\.69' "$RUNNER_TEMP/autoreconf-version.txt"
+          grep -q '2\.69' "$RUNNER_TEMP/autoreconf-version.txt"
 
       - name: Test ARMv7 Binutils target mapping idempotency
         run: |
