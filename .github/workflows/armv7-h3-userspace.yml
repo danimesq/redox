@@ -249,8 +249,16 @@ jobs:
           relibc_source="$RUNNER_TEMP/relibc-armv7-contract"
           git init "$relibc_source"
           git -C "$relibc_source" remote add origin https://github.com/danimesq/relibc.git
-          git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 --retry 3 origin \
-            armv7/redox-rt-hardfloat-and-user-headers-20261225
+          fetched=0
+          for attempt in 1 2 3 4; do
+            if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
+              armv7/redox-rt-hardfloat-and-user-headers-20261225; then
+              fetched=1
+              break
+            fi
+            sleep "$attempt"
+          done
+          test "$fetched" -eq 1
           git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
