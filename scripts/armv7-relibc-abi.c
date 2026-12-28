@@ -37,3 +37,11 @@ _Static_assert(sizeof(long double) == sizeof(double),
 
 static void (*const armv7_err_set_file_api)(FILE *) = err_set_file;
 static const char *const armv7_uint32_format = "%" PRIu32;
+
+/* Keep all declaration probes live under -Wall -Wextra -Werror. */
+int armv7_relibc_abi_contract(void) {
+    if (armv7_err_set_file_api == 0 || armv7_uint32_format == 0) {
+        return -1;
+    }
+    return (int)sizeof(struct timeb);
+}
