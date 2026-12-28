@@ -1,0 +1,32 @@
+[package]
+description = "Orange Pi One / Allwinner H3 board-specific InitFS"
+
+[source]
+git = "https://github.com/danimesq/base.git"
+rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"
+
+[build]
+template = "custom"
+dependencies = [
+  "base",
+  "redoxfs",
+]
+script = """
+set -euo pipefail
+cd "${COOKBOOK_SOURCE}"
+
+# Build this board's InitFS in a package-private directory. The ordinary
+# 'base' package is shared by ARMv7 profiles and must remain board-neutral.
+BOARD=orangepi-one make install-base \
+    TARGET="${GNU_TARGET}" BOARD=orangepi-one \
+    SRC_DIR="${COOKBOOK_SOURCE}" \
+    SYSROOT="${COOKBOOK_SYSROOT}" \
+    LINKER="${GNU_TARGET}-ld" \
+    CARGO="${COOKBOOK_CARGO}" \
+    BUILD_DIR="${COOKBOOK_BUILD}/orangepi-one-build" \
+    DESTDIR="${COOKBOOK_BUILD}/orangepi-one-stage"
+
+install -D -m 0644 \
+    "${COOKBOOK_BUILD}/orangepi-one-stage/usr/lib/boot/initfs" \
+    "${COOKBOOK_STAGE}/usr/lib/boot/initfs"
+"""

@@ -64,6 +64,7 @@ cmp -s "$DISK_IMAGE" "$ROOTFS_DISK_IMAGE"
 sha256sum "$DISK_IMAGE" "$ROOTFS_DISK_IMAGE" | tee "${QEMU_LOG%.log}-disk-images.sha256"
 
 # Keep VirtIO-GPU on its 2D EDID path. No Virgl/Venus or host GPU is involved.
+# 720x576 (576p) is the conservative baseline; higher modes are separate tests.
 timeout --kill-after=5s "${QEMU_TIMEOUT}s" "$QEMU" \
     -machine virt,secure=off,virtualization=off,highmem=off \
     -global virtio-mmio.force-legacy=false \
