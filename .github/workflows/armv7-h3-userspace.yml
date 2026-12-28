@@ -292,14 +292,14 @@ jobs:
           fetched=0
           for attempt in 1 2 3 4; do
             if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
-              e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281; then
+              ad3e672a70bc52d0ac9b6f5a13eacdb8d12cc571; then
               fetched=1
               break
             fi
             sleep "$attempt"
           done
           test "$fetched" -eq 1
-          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281"
+          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "ad3e672a70bc52d0ac9b6f5a13eacdb8d12cc571"
           git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
@@ -328,6 +328,12 @@ jobs:
           header_makefile="$RUNNER_TEMP/relibc-header-check-Makefile"
           git -C "$relibc_source" show FETCH_HEAD:Makefile > "$header_makefile"
           grep -Fq 'ARMV7_RELIBC_PUBLIC_HEADERS_PASS' "$header_makefile"
+          # This is a Make recipe, so shell variables must be doubled for Make.
+          grep -Fq '"$$header" |' "$header_makefile"
+          if grep -Fq '"$header" |' "$header_makefile"; then
+            echo "Relibc header loop has an unescaped Make shell variable" >&2
+            exit 1
+          fi
           grep -Fq 'tests/armv7-public-headers.c' "$header_makefile"
           grep -Fq 'ARMV7_RELIBC_STANDALONE_HEADER_CONTRACT_PASS' "$header_makefile"
           grep -Fq 'tests/headers/armv7-api-contract.c' "$header_makefile"
@@ -375,7 +381,7 @@ jobs:
           if expected_stage not in text:
               raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
           recipe = Path("recipes/core/relibc/recipe.toml").read_text(encoding="utf-8")
-          if 'rev = "e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281"' not in recipe:
+          if 'rev = "ad3e672a70bc52d0ac9b6f5a13eacdb8d12cc571"' not in recipe:
               raise SystemExit("Relibc recipe pin does not match the audited ARMv7 contract")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
