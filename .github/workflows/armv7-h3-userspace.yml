@@ -686,10 +686,18 @@ jobs:
           # target init binary was compiled with the exact board selection.
           test -x "$base_target/build/initfs/bin/init"
           strings "$base_target/build/initfs/bin/init" | grep -Fq 'orangepi-one'
-          test -f "$base_target/build/initfs/lib/init.d/40_sunxi-mmcd.service"
-          test -f "$base_target/build/initfs/lib/init.d/40_sunxi-mmc.target"
-          grep -Fq '40_sunxi-mmc.target' \
-            "$base_target/build/initfs/lib/init.d/40_drivers.target"
+          mmc_service="$base_target/build/initfs/lib/init.d/40_sunxi-mmcd.service"
+          mmc_target="$base_target/build/initfs/lib/init.d/40_sunxi-mmc.target"
+          drivers_target="$base_target/build/initfs/lib/init.d/40_drivers.target"
+          test -f "$mmc_service"
+          test -f "$mmc_target"
+          grep -Fq 'condition_architecture = ["arm"]' "$mmc_service"
+          grep -Fq 'condition_board = ["orangepi-pc", "orangepi-one"]' "$mmc_service"
+          grep -Fq 'cmd = "sunxi-mmcd"' "$mmc_service"
+          grep -Fq 'condition_architecture = ["arm"]' "$mmc_target"
+          grep -Fq 'condition_board = ["orangepi-pc", "orangepi-one"]' "$mmc_target"
+          grep -Fq 'requires = ["40_sunxi-mmcd.service"]' "$mmc_target"
+          grep -Fq '40_sunxi-mmc.target' "$drivers_target"
           test -s "$h3_initfs"
 
           mkdir -p "$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs"
@@ -702,7 +710,11 @@ jobs:
 
           test -x armv7-orangepi-one-rootfs/usr/bin/ion
           test -x armv7-orangepi-one-rootfs/usr/bin/kibi
-          test -s armv7-orangepi-one-rootfs/usr/lib/boot/initfs
+          installed_initfs="armv7-orangepi-one-rootfs/usr/lib/boot/initfs"
+          test -s "$installed_initfs"
+          # The rootfs package must install exactly the board-specific InitFS
+          # that Base built, not a stale or generic image from another board.
+          cmp "$h3_initfs" "$installed_initfs"
           {
             printf 'BOARD=orangepi-one\n'
             printf 'H3 loader: %s\n' 'bootloader/build/armv7-h3-production-loader.elf'
