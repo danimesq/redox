@@ -303,6 +303,13 @@ def text(value):
             key("dot")
         elif char == ">":
             key("shift", "dot")
+        elif char == "_":
+            key("shift", "minus")
+        elif char == "&":
+            key("shift", "7")
+        elif "A" <= char <= "Z":
+            # QEMU qcodes use the US keyboard layout; shift the lowercase key.
+            key("shift", char.lower())
         else:
             if char not in "abcdefghijklmnopqrstuvwxyz0123456789":
                 raise ValueError(f"unsupported smoke-test character: {char!r}")
