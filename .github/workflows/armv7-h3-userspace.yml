@@ -302,6 +302,9 @@ jobs:
               raise SystemExit("freestanding Relibc incorrectly selects the host architecture")
           if "CC_$(subst -,_,$(TARGET))" not in block:
               raise SystemExit("freestanding Relibc target-specific GCC is not configured")
+          expected_stage = "RELIBC_FREESTANDING_STAGE=$(RELIBC_FREESTANDING_TARGET)/$(TARGET)/stage"
+          if expected_stage not in text:
+              raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
 
