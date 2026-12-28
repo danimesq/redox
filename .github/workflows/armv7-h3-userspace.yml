@@ -275,14 +275,14 @@ jobs:
           fetched=0
           for attempt in 1 2 3 4; do
             if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
-              29917b457705f46b0de0defa3ad0f0c7a4b8777d; then
+              9181069658d9ab6e02831229fd7f0d2984abc907; then
               fetched=1
               break
             fi
             sleep "$attempt"
           done
           test "$fetched" -eq 1
-          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "29917b457705f46b0de0defa3ad0f0c7a4b8777d"
+          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "9181069658d9ab6e02831229fd7f0d2984abc907"
           git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
@@ -312,10 +312,23 @@ jobs:
           git -C "$relibc_source" show FETCH_HEAD:Makefile > "$header_makefile"
           grep -Fq 'ARMV7_RELIBC_PUBLIC_HEADERS_PASS' "$header_makefile"
           grep -Fq 'tests/armv7-public-headers.c' "$header_makefile"
+          grep -Fq 'ARMV7_RELIBC_STANDALONE_HEADER_CONTRACT_PASS' "$header_makefile"
+          grep -Fq 'tests/headers/armv7-api-contract.c' "$header_makefile"
+          grep -Fq 'check_cbindgen_config.py' "$header_makefile"
 
           public_header_test="$RUNNER_TEMP/relibc-armv7-public-headers.c"
           git -C "$relibc_source" show FETCH_HEAD:tests/armv7-public-headers.c > "$public_header_test"
           grep -Fq '#include <string.h>' "$public_header_test"
+
+          config_audit="$RUNNER_TEMP/relibc-cbindgen-include-audit.py"
+          git -C "$relibc_source" show FETCH_HEAD:tests/headers/check_cbindgen_config.py > "$config_audit"
+          grep -Fq 'no_includes=true suppresses non-empty' "$config_audit"
+
+          header_contract="$RUNNER_TEMP/relibc-armv7-api-contract.c"
+          git -C "$relibc_source" show FETCH_HEAD:tests/headers/armv7-api-contract.c > "$header_contract"
+          grep -Fq '#include <string.h>' "$header_contract"
+          grep -Fq '#include <inttypes.h>' "$header_contract"
+          grep -Fq '#include <sys/timeb.h>' "$header_contract"
 
       - name: Verify the freestanding Relibc target matches ARMv7
         run: |
@@ -384,6 +397,13 @@ jobs:
           PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
             FSTOOLS_NO_MOUNT=1 COOKBOOK_MAKE_JOBS=2 \
             make -j1 ARCH=armv7 prefix 2>&1 | tee armv7-prefix.log
+
+      - name: Verify Relibc public-header and ABI contracts ran
+        run: |
+          set -euo pipefail
+          grep -Fq "RELIBC_CBINDGEN_INCLUDE_CONFIGURATION_PASS" armv7-prefix.log
+          grep -Fq "ARMV7_RELIBC_STANDALONE_HEADER_CONTRACT_PASS" armv7-prefix.log
+          grep -Fq "ARMV7_RELIBC_PUBLIC_HEADERS_PASS" armv7-prefix.log
 
       - name: Verify the produced hard-float toolchain ABI
         run: |
