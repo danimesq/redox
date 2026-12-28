@@ -646,6 +646,10 @@ jobs:
           base_target="recipes/core/base/target/armv7-unknown-redox"
           h3_initfs="$base_target/stage/usr/lib/boot/initfs"
           test -x "$base_target/build/initfs/bin/sunxi-mmcd"
+          # Init's condition_board uses option_env!("BOARD"), so verify the
+          # target init binary was compiled with the exact board selection.
+          test -x "$base_target/build/initfs/bin/init"
+          strings "$base_target/build/initfs/bin/init" | grep -Fq 'orangepi-one'
           test -f "$base_target/build/initfs/lib/init.d/40_sunxi-mmcd.service"
           test -f "$base_target/build/initfs/lib/init.d/40_sunxi-mmc.target"
           grep -Fq '40_sunxi-mmc.target' \
