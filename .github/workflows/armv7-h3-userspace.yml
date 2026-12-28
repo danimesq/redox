@@ -129,7 +129,7 @@ jobs:
           grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
           grep -Fq 'include = ["../../minimal.toml"]' config/armv7/orangepi-one/minimal.toml
           grep -Fq 'redoxfs = {}' config/armv7/orangepi-one/minimal.toml
-          if grep -Fq 'base-h3' config/armv7/orangepi-one/minimal.toml; then
+          if grep -Eq '^[[:space:]]*base-h3[[:space:]]*=' config/armv7/orangepi-one/minimal.toml; then
             echo "Orange Pi profile must not build a duplicate base-h3 package" >&2
             exit 1
           fi
