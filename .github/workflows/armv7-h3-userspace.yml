@@ -328,6 +328,9 @@ jobs:
           expected_stage = "RELIBC_FREESTANDING_STAGE=$(RELIBC_FREESTANDING_TARGET)/$(TARGET)/stage"
           if expected_stage not in text:
               raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
+          recipe = Path("recipes/core/relibc/recipe.toml").read_text(encoding="utf-8")
+          if 'rev = "9181069658d9ab6e02831229fd7f0d2984abc907"' not in recipe:
+              raise SystemExit("Relibc must be pinned to the audited public-header contract revision")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
 
@@ -375,6 +378,13 @@ jobs:
           PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
             FSTOOLS_NO_MOUNT=1 COOKBOOK_MAKE_JOBS=2 \
             make -j1 ARCH=armv7 prefix 2>&1 | tee armv7-prefix.log
+
+      - name: Verify Relibc public-header and ABI contracts ran
+        run: |
+          set -euo pipefail
+          grep -Fq "RELIBC_CBINDGEN_INCLUDE_CONFIGURATION_PASS" armv7-prefix.log
+          grep -Fq "ARMV7_RELIBC_STANDALONE_HEADER_CONTRACT_PASS" armv7-prefix.log
+          grep -Fq "ARMV7_RELIBC_PUBLIC_HEADERS_PASS" armv7-prefix.log
 
       - name: Verify the produced hard-float toolchain ABI
         run: |
