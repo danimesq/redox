@@ -246,9 +246,12 @@ jobs:
         run: |
           set -euo pipefail
           patch_file="$RUNNER_TEMP/openlibm-armv7-binary64.patch"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/armv7/redox-rt-hardfloat-and-user-headers-20261225/patches/openlibm-armv7-binary64.patch" \
-            --output "$patch_file"
+          relibc_source="$RUNNER_TEMP/relibc-armv7-contract"
+          git init "$relibc_source"
+          git -C "$relibc_source" remote add origin https://github.com/danimesq/relibc.git
+          git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 --retry 3 origin \
+            armv7/redox-rt-hardfloat-and-user-headers-20261225
+          git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
           grep -Fq '__LDBL_MANT_DIG__ != __DBL_MANT_DIG__' "$patch_file"
@@ -258,9 +261,7 @@ jobs:
           fi
 
           limits_config="$RUNNER_TEMP/relibc-limits-cbindgen.toml"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/armv7/redox-rt-hardfloat-and-user-headers-20261225/src/header/limits/cbindgen.toml" \
-            --output "$limits_config"
+          git -C "$relibc_source" show FETCH_HEAD:src/header/limits/cbindgen.toml > "$limits_config"
           grep -Fq '#elif __SIZEOF_LONG__ == 4' "$limits_config"
           grep -Fq '#elif __SIZEOF_LONG__ == 8' "$limits_config"
           if grep -Eq 'defined\(__ILP32__\)|defined\(__LP64__\)' "$limits_config"; then
