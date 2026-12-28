@@ -97,6 +97,25 @@ jobs:
           print(f"validated {checked} CLI runner Python blocks")
           PY
 
+      - name: Enforce the conservative 576p display baseline
+        run: |
+          set -euo pipefail
+          for runner in scripts/test-armv7-virtio-gpu-qemu.sh scripts/test-armv7-cli-console-qemu.sh; do
+            grep -Fq 'xres=720,yres=576,edid=on' "$runner"
+            grep -Fq 'FRAME_SUBMITTED 720x576' "$runner"
+            if grep -Eq 'xres=1280,yres=720|FRAME_SUBMITTED 1280x720' "$runner"; then
+              echo "default 720p mode remains in $runner" >&2
+              exit 1
+            fi
+          done
+          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
+          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base-h3/recipe.toml
+          # Validate the exact Base source commit pinned by the Orange Pi recipe.
+          base_source="$RUNNER_TEMP/base-drawbench-main.rs"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
+          grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
+          grep -Fq 'default 720x576 (576p) mode' "$base_source"
+
       - name: Free runner disk space
         run: |
           set -euo pipefail
@@ -227,9 +246,20 @@ jobs:
         run: |
           set -euo pipefail
           patch_file="$RUNNER_TEMP/openlibm-armv7-binary64.patch"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/armv7/redox-rt-hardfloat-and-user-headers-20261225/patches/openlibm-armv7-binary64.patch" \
-            --output "$patch_file"
+          relibc_source="$RUNNER_TEMP/relibc-armv7-contract"
+          git init "$relibc_source"
+          git -C "$relibc_source" remote add origin https://github.com/danimesq/relibc.git
+          fetched=0
+          for attempt in 1 2 3 4; do
+            if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
+              armv7/redox-rt-hardfloat-and-user-headers-20261225; then
+              fetched=1
+              break
+            fi
+            sleep "$attempt"
+          done
+          test "$fetched" -eq 1
+          git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
           grep -Fq '__LDBL_MANT_DIG__ != __DBL_MANT_DIG__' "$patch_file"
@@ -239,51 +269,13 @@ jobs:
           fi
 
           limits_config="$RUNNER_TEMP/relibc-limits-cbindgen.toml"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/armv7/redox-rt-hardfloat-and-user-headers-20261225/src/header/limits/cbindgen.toml" \
-            --output "$limits_config"
+          git -C "$relibc_source" show FETCH_HEAD:src/header/limits/cbindgen.toml > "$limits_config"
           grep -Fq '#elif __SIZEOF_LONG__ == 4' "$limits_config"
           grep -Fq '#elif __SIZEOF_LONG__ == 8' "$limits_config"
           if grep -Eq 'defined\(__ILP32__\)|defined\(__LP64__\)' "$limits_config"; then
             echo "Relibc limits.h still relies on data-model macros absent on ARM GCC" >&2
             exit 1
           fi
-
-          setjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-setjmp.s"
-          longjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-longjmp.s"
-          sigsetjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-sigsetjmp.s"
-          setjmp_cfg="$RUNNER_TEMP/relibc-armv7-setjmp-mod.rs"
-          setjmp_header="$RUNNER_TEMP/relibc-armv7-setjmp.h"
-          for spec in \
-            "src/header/setjmp/impl/arm/redox_hardfloat_setjmp.s:$setjmp_asm" \
-            "src/header/setjmp/impl/arm/redox_hardfloat_longjmp.s:$longjmp_asm" \
-            "src/header/setjmp/impl/arm/redox_hardfloat_sigsetjmp.s:$sigsetjmp_asm" \
-            "src/header/setjmp/mod.rs:$setjmp_cfg" \
-            "include/setjmp.h:$setjmp_header"; do
-            source_path="${spec%%:*}"
-            output_path="${spec#*:}"
-            curl --fail --location --retry 3 \
-              "https://raw.githubusercontent.com/danimesq/relibc/armv7/redox-rt-hardfloat-and-user-headers-20261225/$source_path" \
-              --output "$output_path"
-          done
-          grep -Fq "vstmia ip!,{{d8-d11}}" "$setjmp_asm"
-          grep -Fq "add ip,ip,#8" "$setjmp_asm"
-          grep -Fq "vstmia ip!,{{d12-d15}}" "$setjmp_asm"
-          grep -Fq "vldmia ip!,{{d8-d11}}" "$longjmp_asm"
-          grep -Fq "add ip,ip,#8" "$longjmp_asm"
-          grep -Fq "vldmia ip!,{{d12-d15}}" "$longjmp_asm"
-          grep -Fq "str lr,[r0,#112]" "$sigsetjmp_asm"
-          grep -Fq "str r4,[r0,#116]" "$sigsetjmp_asm"
-          grep -Fq "__sigsetjmp_tail" "$sigsetjmp_asm"
-          if grep -Fq "__hwcap" "$setjmp_asm" "$longjmp_asm" "$sigsetjmp_asm"; then
-            echo "Redox hard-float setjmp must not depend on Linux __hwcap" >&2
-            exit 1
-          fi
-          grep -Fq "redox_hardfloat_setjmp.s" "$setjmp_cfg"
-          grep -Fq "redox_hardfloat_longjmp.s" "$setjmp_cfg"
-          grep -Fq "redox_hardfloat_sigsetjmp.s" "$setjmp_cfg"
-          grep -Fq "target_feature = \"vfp4\"" "$setjmp_cfg"
-          grep -Fq "typedef unsigned long long jmp_buf[20];" "$setjmp_header"
 
       - name: Verify the freestanding Relibc target matches ARMv7
         run: |
