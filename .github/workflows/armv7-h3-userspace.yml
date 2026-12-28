@@ -11,6 +11,9 @@ on:
       - "scripts/**"
       - "docs/**"
       - "config/armv7/**"
+      - "config/*.toml"
+      - "src/**"
+      - "Makefile"
       - "mk/**"
       - "recipes/**"
       - "Cargo.toml"
@@ -124,7 +127,12 @@ jobs:
             fi
           done
           grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
-          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base-h3/recipe.toml
+          grep -Fq 'include = ["../../minimal.toml"]' config/armv7/orangepi-one/minimal.toml
+          grep -Fq 'redoxfs = {}' config/armv7/orangepi-one/minimal.toml
+          if grep -Fq 'base-h3' config/armv7/orangepi-one/minimal.toml; then
+            echo "Orange Pi profile must not build a duplicate base-h3 package" >&2
+            exit 1
+          fi
           # Validate the exact Base source commit pinned by the Orange Pi recipe.
           base_source="$RUNNER_TEMP/base-drawbench-main.rs"
           curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
@@ -267,13 +275,14 @@ jobs:
           fetched=0
           for attempt in 1 2 3 4; do
             if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
-              armv7/redox-rt-hardfloat-and-user-headers-20261225; then
+              d347040450cd8b024aa70d65f7288d4d11521195; then
               fetched=1
               break
             fi
             sleep "$attempt"
           done
           test "$fetched" -eq 1
+          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "d347040450cd8b024aa70d65f7288d4d11521195"
           git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
@@ -535,7 +544,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: danimesq/bootloader
-          ref: armv7-kernel-handoff-abi
+          ref: f4cceb3aa3f8f189e70169e9c830e4de66cc4127
           path: bootloader
 
       - name: Check out the paired ARMv7 kernel
@@ -560,12 +569,18 @@ jobs:
                --emit link=build/armv7/kernel.elf
           test -s build/armv7/kernel.elf
 
-      - name: Build the production ARMv7 loader
+      - name: Build the production ARMv7 QEMU and H3 loaders
         working-directory: bootloader
         run: |
           set -euo pipefail
           make TARGET=armv7a-none-eabi production-loader
           test -s build/armv7-production-loader.elf
+          make TARGET=armv7a-none-eabi production-loader-h3
+          test -s build/armv7-h3-production-loader.elf
+          readelf -h build/armv7-h3-production-loader.elf \
+            | tee "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
+          grep -q 'Class:.*ELF32' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
+          grep -q 'Machine:.*ARM' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
 
       - name: Install matching RedoxFS 0.8 archiver
         run: |
@@ -608,6 +623,45 @@ jobs:
             "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
             "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCANOUT_PPM" "$ROOTFS_DIR"
 
+      - name: Compile and assemble the Orange Pi One H3 profile
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          # BOARD is exported by mk/config.mk and reaches the Base recipe's
+          # make invocation, which selects sunxi-mmcd in the H3 InitFS.
+          BOARD=orangepi-one ARMV7_GFX_SMOKE=0 PODMAN_BUILD=0 PREFIX_BINARY=0 \
+            SKIP_CHECK_TOOLS=1 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 \
+            COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=minimal ARCH=armv7 repo 2>&1 \
+              | tee armv7-orangepi-one-packages.log
+
+          base_target="recipes/core/base/target/armv7-unknown-redox"
+          h3_initfs="$base_target/stage/usr/lib/boot/initfs"
+          test -x "$base_target/build/initfs/bin/sunxi-mmcd"
+          test -f "$base_target/build/initfs/lib/init.d/40_sunxi-mmcd.service"
+          test -f "$base_target/build/initfs/lib/init.d/40_sunxi-mmc.target"
+          grep -Fq '40_sunxi-mmc.target' \
+            "$base_target/build/initfs/lib/init.d/40_drivers.target"
+          test -s "$h3_initfs"
+
+          mkdir -p "$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs"
+          BOARD=orangepi-one ARMV7_GFX_SMOKE=0 PODMAN_BUILD=0 PREFIX_BINARY=0 \
+            SKIP_CHECK_TOOLS=1 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 \
+            COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=minimal ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs" 2>&1 \
+              | tee armv7-orangepi-one-rootfs-install.log
+
+          test -x armv7-orangepi-one-rootfs/usr/bin/ion
+          test -x armv7-orangepi-one-rootfs/usr/bin/kibi
+          test -s armv7-orangepi-one-rootfs/usr/lib/boot/initfs
+          {
+            printf 'BOARD=orangepi-one\n'
+            printf 'H3 loader: %s\n' 'bootloader/build/armv7-h3-production-loader.elf'
+            printf 'sunxi-mmcd: %s\n' "$base_target/build/initfs/bin/sunxi-mmcd"
+            sha256sum "$h3_initfs" armv7-orangepi-one-rootfs/usr/lib/boot/initfs
+          } | tee armv7-orangepi-one-summary.txt
+
       - name: Upload build evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -619,6 +673,12 @@ jobs:
             armv7-packages.log
             armv7-elf-header.txt
             armv7-elf-attributes.txt
+            armv7-elf-default-attributes.txt
+            armv7-relibc-abi.txt
+            armv7-h3-loader-elf-header.txt
+            armv7-orangepi-one-packages.log
+            armv7-orangepi-one-rootfs-install.log
+            armv7-orangepi-one-summary.txt
             armv7-binutils-elf-header.txt
             armv7-ld-emulations.txt
             armv7-objcopy-formats.txt

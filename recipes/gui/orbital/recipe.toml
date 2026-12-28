@@ -1,6 +1,6 @@
 [source]
 git = "https://github.com/danimesq/orbital.git"
-branch = "armv7-build-preparation-20261224"
+rev = "cb0930634873767612fdad79d16fb9af59d7c5bf"
 
 [build]
 template = "custom"
