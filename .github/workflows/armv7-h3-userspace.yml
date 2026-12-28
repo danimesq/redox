@@ -627,6 +627,14 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
+          # Cookbook caches package stages by source/recipe timestamps,
+          # not by BOARD or ARMV7_GFX_SMOKE. Clear recipe targets after the
+          # QEMU lanes so Base must be rebuilt for the H3 board selection.
+          BOARD=orangepi-one ARMV7_GFX_SMOKE=0 PODMAN_BUILD=0 PREFIX_BINARY=0 \
+            SKIP_CHECK_TOOLS=1 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 \
+            make -j1 CONFIG_NAME=minimal ARCH=armv7 repo_clean_target 2>&1 \
+              | tee armv7-orangepi-one-clean.log
+
           # BOARD is exported by mk/config.mk and reaches the Base recipe's
           # make invocation, which selects sunxi-mmcd in the H3 InitFS.
           BOARD=orangepi-one ARMV7_GFX_SMOKE=0 PODMAN_BUILD=0 PREFIX_BINARY=0 \
@@ -676,6 +684,7 @@ jobs:
             armv7-elf-default-attributes.txt
             armv7-relibc-abi.txt
             armv7-h3-loader-elf-header.txt
+            armv7-orangepi-one-clean.log
             armv7-orangepi-one-packages.log
             armv7-orangepi-one-rootfs-install.log
             armv7-orangepi-one-summary.txt
