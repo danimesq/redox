@@ -275,14 +275,14 @@ jobs:
           fetched=0
           for attempt in 1 2 3 4; do
             if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
-              d347040450cd8b024aa70d65f7288d4d11521195; then
+              29917b457705f46b0de0defa3ad0f0c7a4b8777d; then
               fetched=1
               break
             fi
             sleep "$attempt"
           done
           test "$fetched" -eq 1
-          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "d347040450cd8b024aa70d65f7288d4d11521195"
+          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "29917b457705f46b0de0defa3ad0f0c7a4b8777d"
           git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
@@ -300,6 +300,22 @@ jobs:
             echo "Relibc limits.h still relies on data-model macros absent on ARM GCC" >&2
             exit 1
           fi
+
+          # size_t must be generated from the compiler ABI, because ARM GCC
+          # does not define __ILP32__ even though its target is ILP32.
+          size_t_config="$RUNNER_TEMP/relibc-size-t-cbindgen.toml"
+          git -C "$relibc_source" show FETCH_HEAD:src/header/bits_size-t/cbindgen.toml > "$size_t_config"
+          grep -Fq 'typedef __SIZE_TYPE__ size_t;' "$size_t_config"
+          grep -Fq 'exclude = ["size_t"]' "$size_t_config"
+
+          header_makefile="$RUNNER_TEMP/relibc-header-check-Makefile"
+          git -C "$relibc_source" show FETCH_HEAD:Makefile > "$header_makefile"
+          grep -Fq 'ARMV7_RELIBC_PUBLIC_HEADERS_PASS' "$header_makefile"
+          grep -Fq 'tests/armv7-public-headers.c' "$header_makefile"
+
+          public_header_test="$RUNNER_TEMP/relibc-armv7-public-headers.c"
+          git -C "$relibc_source" show FETCH_HEAD:tests/armv7-public-headers.c > "$public_header_test"
+          grep -Fq '#include <string.h>' "$public_header_test"
 
       - name: Verify the freestanding Relibc target matches ARMv7
         run: |

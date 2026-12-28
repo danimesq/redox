@@ -1,12 +1,15 @@
-/* Compile-time contract between the ARMv7 GCC builtins and Relibc headers.
- * The include order mirrors GCC's libgcc tsystem.h: GCC stddef first, then
- * the target sys/types header. This catches incompatible typedefs before
- * all-target-libgcc spends time compiling.
+/* Compile-time contract between ARMv7 GCC and Relibc's public C headers.
+ * This include order mirrors OpenLibm's s_nan.c, which exposed the missing
+ * size_t declaration before Relibc's library build could finish.
  */
 #define _GNU_SOURCE 1
+#include <ctype.h>
+#include <float.h>
+#include <openlibm_math.h>
+#include <stdint.h>
+#include <string.h>
 #include <stddef.h>
 #include <sys/types.h>
-#include <stdint.h>
 
 _Static_assert(sizeof(void *) == 4, "ARMv7 Redox requires 32-bit pointers");
 _Static_assert(sizeof(long) == 4, "ARMv7 Redox requires 32-bit long");
