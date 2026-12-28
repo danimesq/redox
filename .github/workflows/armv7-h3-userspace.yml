@@ -531,7 +531,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: danimesq/bootloader
-          ref: armv7-kernel-handoff-abi
+          ref: f4cceb3aa3f8f189e70169e9c830e4de66cc4127
           path: bootloader
 
       - name: Check out the paired ARMv7 kernel
