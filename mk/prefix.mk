@@ -268,12 +268,12 @@ else
 		COOKBOOK_CROSS_TARGET=$(TARGET) COOKBOOK_CROSS_GNU_TARGET=$(GNU_TARGET) && \
 	$(REPO_BIN) cook relibc
 	# Require the complete Relibc install payload before publishing its freestanding sysroot.
-	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/include/sys/user.h"
-	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/lib/libc.a"
-	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/lib/libc.so"
-	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/lib/crt0.o"
-	test -s "$(RELIBC_FREESTANDING_STAGE)/usr/lib/libm.a"
-	cp -r "$(RELIBC_FREESTANDING_STAGE)/usr/". "$@.partial/$(GNU_TARGET)"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/include/sys/user.h"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/lib/libc.a"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/lib/libc.so"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/lib/crt0.o"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/lib/libm.a"
+	cp -r "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/". "$@.partial/$(GNU_TARGET)"
 	touch "$@.partial"
 	mv "$@.partial" "$@"
 endif
