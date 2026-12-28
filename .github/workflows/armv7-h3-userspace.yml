@@ -165,11 +165,28 @@ jobs:
         run: |
           set -euo pipefail
           archive="$RUNNER_TEMP/autoconf-2.69.tar.gz"
-          curl --fail --location --retry 3 \
-            https://ftp.gnu.org/gnu/autoconf/autoconf-2.69.tar.gz \
-            --output "$archive"
-          echo "954bd69b391edc12d6a4a51a2dd1476543da5c6bbf05a95b59dc0dd6fd4c2969  $archive" \
-            | sha256sum --check -
+          expected_sha256="954bd69b391edc12d6a4a51a2dd1476543da5c6bbf05a95b59dc0dd6fd4c2969"
+          downloaded=0
+          # Use independent HTTPS mirrors. ftp.gnu.org was unavailable from
+          # the GitHub-hosted runner; every candidate is checked against the
+          # official source archive digest before it can be extracted.
+          for url in \
+            https://mirrors.edge.kernel.org/gnu/autoconf/autoconf-2.69.tar.gz \
+            https://mirrors.ibiblio.org/gnu/autoconf/autoconf-2.69.tar.gz \
+            https://mirror.metanet.ch/gnu/autoconf/autoconf-2.69.tar.gz \
+            https://ftpmirror.gnu.org/autoconf/autoconf-2.69.tar.gz; do
+            rm -f "$archive"
+            echo "Trying pinned Autoconf source mirror: $url"
+            if curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
+              --connect-timeout 10 --max-time 45 --retry 0 "$url" --output "$archive" \
+              && printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --status; then
+              echo "Verified Autoconf 2.69 archive from $url"
+              downloaded=1
+              break
+            fi
+            echo "Mirror unavailable or archive checksum mismatch: $url" >&2
+          done
+          test "$downloaded" -eq 1
           mkdir -p "$RUNNER_TEMP/autoconf-build"
           tar --extract --gzip --file "$archive" \
             --directory "$RUNNER_TEMP/autoconf-build"
@@ -275,14 +292,14 @@ jobs:
           fetched=0
           for attempt in 1 2 3 4; do
             if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
-              9181069658d9ab6e02831229fd7f0d2984abc907; then
+              e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281; then
               fetched=1
               break
             fi
             sleep "$attempt"
           done
           test "$fetched" -eq 1
-          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "9181069658d9ab6e02831229fd7f0d2984abc907"
+          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281"
           git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
@@ -357,6 +374,9 @@ jobs:
           expected_stage = "RELIBC_FREESTANDING_STAGE=$(RELIBC_FREESTANDING_TARGET)/$(TARGET)/stage"
           if expected_stage not in text:
               raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
+          recipe = Path("recipes/core/relibc/recipe.toml").read_text(encoding="utf-8")
+          if 'rev = "e9c2b8d73b82b831ea1ff5a6f3f78f43e4482281"' not in recipe:
+              raise SystemExit("Relibc recipe pin does not match the audited ARMv7 contract")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
 
@@ -670,12 +690,11 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
-          # Cookbook caches package stages by source/recipe timestamps,
-          # not by BOARD or ARMV7_GFX_SMOKE. Clear recipe targets after the
-          # QEMU lanes so Base must be rebuilt for the H3 board selection.
+          # Cookbook caches Base stages without BOARD in their cache key.
+          # Clean only Base; preserve the already-built toolchain and other recipes.
           BOARD=orangepi-one ARMV7_GFX_SMOKE=0 PODMAN_BUILD=0 PREFIX_BINARY=0 \
             SKIP_CHECK_TOOLS=1 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 \
-            make -j1 CONFIG_NAME=minimal ARCH=armv7 repo_clean_target 2>&1 \
+            make -j1 CONFIG_NAME=minimal ARCH=armv7 c.base 2>&1 \
               | tee armv7-orangepi-one-clean.log
 
           # BOARD is exported by mk/config.mk and reaches the Base recipe's
@@ -692,7 +711,7 @@ jobs:
           # Init's condition_board uses option_env!("BOARD"), so verify the
           # target init binary was compiled with the exact board selection.
           test -x "$base_target/build/initfs/bin/init"
-          strings "$base_target/build/initfs/bin/init" | grep -Fq 'orangepi-one'
+          grep -aFq 'orangepi-one' "$base_target/build/initfs/bin/init"
           mmc_service="$base_target/build/initfs/lib/init.d/40_sunxi-mmcd.service"
           mmc_target="$base_target/build/initfs/lib/init.d/40_sunxi-mmc.target"
           drivers_target="$base_target/build/initfs/lib/init.d/40_drivers.target"
@@ -769,4 +788,5 @@ jobs:
             armv7-cli-qmp.sock
             virtio-gpu-qmp.sock
             bootloader/build/armv7-production-loader.elf
+            bootloader/build/armv7-h3-production-loader.elf
             kernel/build/armv7/kernel.elf
