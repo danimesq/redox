@@ -96,6 +96,21 @@ jobs:
               raise SystemExit(f"expected 4 embedded Python blocks, found {checked}")
           print(f"validated {checked} CLI runner Python blocks")
           PY
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          path = Path("scripts/test-armv7-cli-console-qemu.sh")
+          source = path.read_text(encoding="utf-8")
+          commands = re.findall(r'^\s*text\("([^"]*)"\)', source, re.MULTILINE)
+          if not commands:
+              raise SystemExit("CLI runner has no literal keyboard text commands")
+          supported = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 /-.>&_")
+          unsupported = sorted({char for command in commands for char in command if char not in supported})
+          if unsupported:
+              raise SystemExit(f"CLI keyboard helper cannot type characters used by its commands: {unsupported!r}")
+          print(f"validated keyboard character coverage for {len(commands)} literal commands")
+          PY
 
       - name: Enforce the conservative 576p display baseline
         run: |
