@@ -19,8 +19,8 @@ GCC_TARGET=recipes/dev/gcc13/target/$(HOST_TARGET)/$(TARGET)
 LIBSTDCXX_TARGET=recipes/libs/libstdcxx-v3/target/$(TARGET)/$(HOST_TARGET)
 # Cookbook stages target recipes under target/$(TARGET), without a host-triple suffix.
 RELIBC_FREESTANDING_TARGET=recipes/core/relibc/target/$(TARGET)
-# Cookbook passes stage.tmp to recipe install scripts as COOKBOOK_STAGE.
-RELIBC_FREESTANDING_STAGE=$(RELIBC_FREESTANDING_TARGET)/stage.tmp
+# Cookbook promotes its temporary stage.tmp tree to stage after a successful recipe.
+RELIBC_FREESTANDING_STAGE=$(RELIBC_FREESTANDING_TARGET)/stage
 RELIBC_TARGET=recipes/core/relibc/target/$(TARGET)
 LLVM_TARGET=recipes/dev/llvm21/target/$(HOST_TARGET)/$(TARGET)
 LLVM_RT_TARGET=recipes/dev/llvm-rt21/target/$(TARGET)/$(HOST_TARGET)
