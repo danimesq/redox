@@ -297,7 +297,7 @@ else
 # Validate the GCC/Relibc public C ABI before compiling libgcc.
 ifeq ($(TARGET),armv7-unknown-redox)
 	@echo "Checking ARMv7 GCC and Relibc public type compatibility"
-	@"$(ROOT)/scripts/check-armv7-relibc-abi.sh" \
+	@bash "$(ROOT)/scripts/check-armv7-relibc-abi.sh" \
 		"$(ROOT)/$@.partial/bin/$(GNU_TARGET)-gcc" \
 		"$(RELIBC_FREESTANDING_INSTALL)/$(GNU_TARGET)" \
 		"$(ROOT)/scripts/armv7-relibc-abi.c" \
