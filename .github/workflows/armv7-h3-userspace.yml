@@ -438,6 +438,7 @@ jobs:
           grep -Fq "RELIBC_CBINDGEN_INCLUDE_CONFIGURATION_PASS" armv7-prefix.log
           grep -Fq "ARMV7_RELIBC_STANDALONE_HEADER_CONTRACT_PASS" armv7-prefix.log
           grep -Fq "ARMV7_RELIBC_PUBLIC_HEADERS_PASS" armv7-prefix.log
+          grep -Fq "ARMV7_LIBCXX_PTHREAD_CONFIG_PASS" armv7-prefix.log
           grep -Fq "ARMV7_RELIBC_PUBLIC_ABI_PASS" armv7-prefix.log
           grep -Fq "ARMv7 ABI GCC exit code: 0" armv7-prefix.log
           test -s armv7-relibc-abi.txt
@@ -644,6 +645,7 @@ jobs:
                -C link-arg=-z -C link-arg=max-page-size=0x1000 \
                --emit link=build/armv7/kernel.elf
           test -s build/armv7/kernel.elf
+          bash ../scripts/check-armv7-elf.sh build/armv7/kernel.elf armv7-kernel
 
       - name: Build the production ARMv7 loader
         working-directory: bootloader
@@ -651,6 +653,7 @@ jobs:
           set -euo pipefail
           make TARGET=armv7a-none-eabi production-loader
           test -s build/armv7-production-loader.elf
+          bash ../scripts/check-armv7-elf.sh build/armv7-production-loader.elf armv7-production-loader
 
       - name: Install matching RedoxFS 0.8 archiver
         run: |
@@ -733,3 +736,7 @@ jobs:
             virtio-gpu-qmp.sock
             bootloader/build/armv7-production-loader.elf
             kernel/build/armv7/kernel.elf
+            kernel/armv7-kernel-header.txt
+            kernel/armv7-kernel-program-headers.txt
+            bootloader/armv7-production-loader-header.txt
+            bootloader/armv7-production-loader-program-headers.txt

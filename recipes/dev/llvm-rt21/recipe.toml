@@ -28,6 +28,9 @@ COOKBOOK_CMAKE_FLAGS+=(
 
     -DLIBCXX_USE_COMPILER_RT=OFF
     -DLIBCXX_ENABLE_SHARED=ON
+    # Redox Relibc exposes POSIX pthreads; do not rely on host-triple auto-detection.
+    -DLIBCXX_ENABLE_THREADS=ON
+    -DLIBCXX_HAS_PTHREAD_API=ON
     -DLIBCXX_ENABLE_LOCALIZATION=OFF # TODO: *_l functions
     -DLIBCXX_ENABLE_FILESYSTEM=OFF # TODO: fstream require locales
     -DLIBCXX_ENABLE_WIDE_CHARACTERS=OFF # TODO: wsctof, wsctold
@@ -53,5 +56,17 @@ COOKBOOK_CMAKE_FLAGS+=(
     -DCROSS_TOOLCHAIN_FLAGS_NATIVE="-DCMAKE_TOOLCHAIN_FILE=$(realpath native.cmake)"
 )
 cookbook_cmake
+
+# The target must publish the pthread-backed libc++ configuration, not merely
+# pass pthread linker flags to libc++abi.
+config_site="$(find "$COOKBOOK_BUILD/include" -type f -name __config_site -print -quit)"
+if [ -z "$config_site" ]; then
+    echo "ERROR: LLVM libc++ did not generate __config_site for ${TARGET}" >&2
+    find "$COOKBOOK_BUILD/include" -maxdepth 7 -type f -name "__config*" -print >&2 || true
+    exit 1
+fi
+grep -Eq "^[[:space:]]*#define[[:space:]]+_LIBCPP_HAS_THREADS[[:space:]]+1([[:space:]]|$)" "$config_site"
+grep -Eq "^[[:space:]]*#define[[:space:]]+_LIBCPP_HAS_THREAD_API_PTHREAD[[:space:]]+1([[:space:]]|$)" "$config_site"
+echo "ARMV7_LIBCXX_PTHREAD_CONFIG_PASS: $config_site"
 
 """
