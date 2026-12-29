@@ -36,13 +36,15 @@ preflight_failure() {
 
 # Require a real executable, not merely a path-shaped string.
 if [[ ! -e "$compiler_input" ]]; then
-    preflight_failure "ARMv7 GCC compiler does not exist: $compiler_input"
+    preflight_failure "ARMv7 target_gcc does not exist: $compiler_input"
 fi
 if [[ ! -f "$compiler_input" || ! -x "$compiler_input" ]]; then
-    preflight_failure "ARMv7 GCC compiler is not a regular executable file: $compiler_input"
+    preflight_failure "ARMv7 target_gcc exists but is not an executable regular file: $compiler_input"
 fi
 compiler_real=$(realpath -e -- "$compiler_input") || \
     preflight_failure "Cannot resolve ARMv7 GCC compiler path: $compiler_input"
+printf 'ARMv7 target_gcc exists: yes (%s)\n' "$compiler_input"
+printf 'ARMv7 target_gcc is executable: yes\n"
 
 if [[ ! -d "$sysroot_input" ]]; then
     preflight_failure "ARMv7 Relibc sysroot directory does not exist: $sysroot_input"
