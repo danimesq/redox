@@ -1,0 +1,38 @@
+diff --git a/compiler/rustc_target/src/spec/mod.rs b/compiler/rustc_target/src/spec/mod.rs
+--- a/compiler/rustc_target/src/spec/mod.rs
++++ b/compiler/rustc_target/src/spec/mod.rs
+@@ -1588,4 +1588,5 @@
+     ("aarch64-unknown-redox", aarch64_unknown_redox),
++    ("armv7-unknown-redox", armv7_unknown_redox),
+     ("i586-unknown-redox", i586_unknown_redox),
+     ("riscv64gc-unknown-redox", riscv64gc_unknown_redox),
+     ("x86_64-unknown-redox", x86_64_unknown_redox),
+diff --git a/compiler/rustc_target/src/spec/targets/armv7_unknown_redox.rs b/compiler/rustc_target/src/spec/targets/armv7_unknown_redox.rs
+new file mode 100644
+--- /dev/null
++++ b/compiler/rustc_target/src/spec/targets/armv7_unknown_redox.rs
+@@ -0,0 +1,24 @@
++use crate::spec::{Arch, CfgAbi, FloatAbi, Target, TargetMetadata, base};
++
++pub(crate) fn target() -> Target {
++    let mut options = base::redox::opts();
++    options.cpu = "cortex-a7".into();
++    options.cfg_abi = CfgAbi::EabiHf;
++    options.llvm_floatabi = Some(FloatAbi::Hard);
++    options.features = "+v7,+vfp4,+neon,+thumb2".into();
++    options.max_atomic_width = Some(64);
++
++    Target {
++        llvm_target: "armv7-unknown-redox".into(),
++        metadata: TargetMetadata {
++            description: Some("ARMv7-A Allwinner H3 RedoxOS (hard-float)".into()),
++            tier: Some(3),
++            host_tools: Some(false),
++            std: None,
++        },
++        pointer_width: 32,
++        data_layout: "e-m:e-p:32:32-Fi8-i64:64-v128:64:128-a:0:32-n32-S64".into(),
++        arch: Arch::Arm,
++        options,
++    }
++}

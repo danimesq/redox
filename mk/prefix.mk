@@ -17,7 +17,10 @@ BINUTILS_TARGET=recipes/dev/binutils-gdb/target/$(HOST_TARGET)/$(TARGET)
 LIBTOOL_TARGET=recipes/dev/libtool/target/$(HOST_TARGET)
 GCC_TARGET=recipes/dev/gcc13/target/$(HOST_TARGET)/$(TARGET)
 LIBSTDCXX_TARGET=recipes/libs/libstdcxx-v3/target/$(TARGET)/$(HOST_TARGET)
-RELIBC_FREESTANDING_TARGET=recipes/core/relibc/target/$(TARGET)/$(HOST_TARGET)
+# Cookbook stages target recipes under target/$(TARGET), without a host-triple suffix.
+RELIBC_FREESTANDING_TARGET=recipes/core/relibc/target/$(TARGET)
+# With COOKBOOK_CROSS_TARGET=$(TARGET), Cookbook stores the promoted stage under target/$(TARGET)/.
+RELIBC_FREESTANDING_STAGE=$(RELIBC_FREESTANDING_TARGET)/$(TARGET)/stage
 RELIBC_TARGET=recipes/core/relibc/target/$(TARGET)
 LLVM_TARGET=recipes/dev/llvm21/target/$(HOST_TARGET)/$(TARGET)
 LLVM_RT_TARGET=recipes/dev/llvm-rt21/target/$(TARGET)/$(HOST_TARGET)
@@ -229,6 +232,20 @@ else
 		ACLOCAL_PATH=$(LIBTOOL_INSTALL)/share/aclocal:$$ACLOCAL_PATH \
 		COOKBOOK_HOST_SYSROOT=/usr COOKBOOK_CROSS_SYSROOT=$(RELIBC_FREESTANDING_INSTALL)/$(GNU_TARGET) && \
 	$(REPO_BIN) cook host:gcc13
+ifeq ($(TARGET),armv7-unknown-redox)
+	@echo "Checking the installed ARMv7 GCC language ABI before building Relibc/OpenLibm"
+	@target_gcc="$(GCC_TARGET)/stage/usr/bin/$(GNU_TARGET)-gcc"; \
+		test -x "$$target_gcc"; \
+		printf '\n' | "$$target_gcc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -dM -E -x c - \
+			> "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -E '^#define (__SIZEOF_DOUBLE__|__SIZEOF_LONG_DOUBLE__|__LDBL_MANT_DIG__|__DBL_MANT_DIG__) ' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -Fq '#define __SIZEOF_DOUBLE__ 8' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -Fq '#define __SIZEOF_LONG_DOUBLE__ 8' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -Fq '#define __LDBL_MANT_DIG__ 53' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		grep -Fq '#define __DBL_MANT_DIG__ 53' "$(GCC_TARGET)/armv7-target-macros.txt"; \
+		printf '_Static_assert(sizeof(double) == 8, "AAPCS32 double must be binary64");\n_Static_assert(sizeof(long double) == sizeof(double), "AAPCS32 long double must alias double");\n_Static_assert(__LDBL_MANT_DIG__ == __DBL_MANT_DIG__, "AAPCS32 long double precision must match double");\n' | \
+			"$$target_gcc" -march=armv7-a -mfpu=neon-vfpv4 -mfloat-abi=hard -fsyntax-only -x c -
+endif
 	cp -r "$(GCC_TARGET)/stage/usr/". "$@.partial"
 	cp -r "$(GCC_TARGET)/stage.cxx/usr/". "$@.partial"
 	cp -r "$(BINUTILS_INSTALL)/". "$@.partial"
@@ -247,9 +264,16 @@ else
 	export CARGO="env -u CARGO -u RUSTUP_TOOLCHAIN cargo" RUSTUP="env -u CARGO -u RUSTUP_TOOLCHAIN rustup" && \
 	export PATH="$(GCC_FREESTANDING_INSTALL)/bin:$$PATH" && \
 	export CC_$(subst -,_,$(TARGET))="$(GNU_TARGET)-gcc -isystem $(ROOT)/$@.partial/$(GNU_TARGET)/include" LINKFLAGS="" && \
-	export $(PREFIX_CONFIG) COOKBOOK_HOST_SYSROOT=/usr COOKBOOK_CROSS_TARGET=$(HOST_TARGET) && \
+	export $(PREFIX_CONFIG) COOKBOOK_HOST_SYSROOT=/usr \
+		COOKBOOK_CROSS_TARGET=$(TARGET) COOKBOOK_CROSS_GNU_TARGET=$(GNU_TARGET) && \
 	$(REPO_BIN) cook relibc
-	cp -r "$(RELIBC_FREESTANDING_TARGET)/stage/usr/". "$@.partial/$(GNU_TARGET)"
+	# Require the complete Relibc install payload before publishing its freestanding sysroot.
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/include/sys/user.h"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/lib/libc.a"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/lib/libc.so"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/lib/crt0.o"
+	test -s "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/lib/libm.a"
+	cp -r "$(abspath $(RELIBC_FREESTANDING_STAGE))/usr/". "$@.partial/$(GNU_TARGET)"
 	touch "$@.partial"
 	mv "$@.partial" "$@"
 endif
@@ -262,7 +286,7 @@ else
 	rm -rf "$@.partial" "$@-build.partial" "$@"
 	if [ ! -d "$(ROOT)/$(GCC_TARGET)" ]; then \
 		echo "\033[1;38;5;196m Incomplete build stages. Please re-run the build\033[0m"; \
-		rm -rf "$(GCC_FREESTANDING_INSTALL)" && "$(RELIBC_FREESTANDING_INSTALL)" && \
+		rm -rf "$(GCC_FREESTANDING_INSTALL)" "$(RELIBC_FREESTANDING_INSTALL)" && \
 		exit 1; fi
 	mkdir -p "$@.partial" "$@-build.partial"
 	cp -r "$(GCC_FREESTANDING_INSTALL)/". "$@.partial"
@@ -270,6 +294,15 @@ else
 	cp -r "$(LIBTOOL_INSTALL)/". "$@.partial"
 	@#TODO: how to make this not conflict with libc?
 	rm -f "$@.partial/lib/gcc/$(GNU_TARGET)/13.2.0/include/limits.h"
+# Validate the GCC/Relibc public C ABI before compiling libgcc.
+ifeq ($(TARGET),armv7-unknown-redox)
+	@echo "Checking ARMv7 GCC and Relibc public type compatibility"
+	@bash "$(ROOT)/scripts/check-armv7-relibc-abi.sh" \
+		"$(ROOT)/$@.partial/bin/$(GNU_TARGET)-gcc" \
+		"$(RELIBC_FREESTANDING_INSTALL)/$(GNU_TARGET)" \
+		"$(ROOT)/scripts/armv7-relibc-abi.c" \
+		"$(ROOT)/armv7-relibc-abi"
+endif
 # libgcc and freestanding libstdcxx
 	export PATH="$(ROOT)/$@.partial/bin:$$PATH" && \
 	$(MAKE) -C "$(ROOT)/$(GCC_TARGET)/build" all-target-libgcc all-target-libstdc++-v3 && \

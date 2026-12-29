@@ -1,11 +1,27 @@
 [source]
-git = "https://github.com/redox-os/orbital.git"
+git = "https://github.com/danimesq/orbital.git"
+rev = "cb0930634873767612fdad79d16fb9af59d7c5bf"
 
 [build]
-template = "cargo"
+template = "custom"
 dependencies = [
     "libxkbcommon",
 ]
+script = """
+DYNAMIC_INIT
+if [ "${TARGET}" = "armv7-unknown-redox" ]; then
+    # H3's first userspace milestone uses Orbital's native Redox graphics
+    # scheme. Defer the optional Wayland server until its ARMv7 dependencies
+    # are validated independently.
+    cookbook_cargo --no-default-features
+    # The boot acceptance image starts Orbital on VT1 with Ion as its login
+    # command. This service is installed only in the ARMv7 recipe stage.
+    install -D -m 0644 "${COOKBOOK_SOURCE}/orbital.service" \
+        "${COOKBOOK_STAGE}/usr/lib/init.d/50_orbital.service"
+else
+    cookbook_cargo
+fi
+"""
 
 [package]
 description = "Redox windowing and compositing system"

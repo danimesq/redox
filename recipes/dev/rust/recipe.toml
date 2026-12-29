@@ -21,6 +21,17 @@ dev-dependencies = [
 ]
 
 script = """
+# Add the built-in Redox ARMv7 target only when this prefix is for H3.
+if [ "${COOKBOOK_CROSS_TARGET:-}" = "armv7-unknown-redox" ]; then
+    ARMV7_TARGET_PATCH="${COOKBOOK_RECIPE}/patches/armv7-unknown-redox.patch"
+    if git -C "${COOKBOOK_SOURCE}" apply --check "$ARMV7_TARGET_PATCH"; then
+        git -C "${COOKBOOK_SOURCE}" apply "$ARMV7_TARGET_PATCH"
+    elif ! git -C "${COOKBOOK_SOURCE}" apply --reverse --check "$ARMV7_TARGET_PATCH"; then
+        echo "Rust source does not match the pinned ARMv7 target patch" >&2
+        exit 1
+    fi
+fi
+
 if [ "${COOKBOOK_HOST_SYSROOT}" = "/usr" ] && [ -z "$COOKBOOK_HOSTED" ]; then
 
 cat ${COOKBOOK_RECIPE}/config-cross.toml > config.toml

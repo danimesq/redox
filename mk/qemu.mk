@@ -96,6 +96,20 @@ else ifeq ($(ARCH),aarch64)
 	ifeq ($(HOST_ARCH),arm64)
 		kvm?=yes
 	endif
+else ifeq ($(ARCH),armv7)
+	# QEMU models the Allwinner H3 as an Orange Pi PC, not an Orange Pi One.
+	# It is suitable for CPU/IRQ/SD/U-Boot bring-up, but has no HDMI/GPU output.
+	QEMU_ARCH=arm
+	QEMU_MACHINE?=orangepi-pc
+	QEMU_CPU?=cortex-a7
+	QEMU_SMP?=4
+	QEMU_MEM?=1024
+	disk?=sdcard
+	live=no
+	uefi=no
+	gpu=no
+	audio=no
+	net=no
 else ifeq ($(ARCH),riscv64gc)
 	live=no
 	audio=no

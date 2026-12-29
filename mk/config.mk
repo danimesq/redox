@@ -5,7 +5,7 @@
 HOST_ARCH?=$(shell uname -m)
 
 # Configuration
-## Architecture to build Redox for (aarch64, i586, or x86_64). Defaults to a host one
+## Architecture to build Redox for (x86, aarch64, riscv64gc, or armv7). Defaults to a host one
 ARCH?=$(HOST_ARCH)
 ## Sub-device type for aarch64 if needed
 BOARD?=
@@ -29,6 +29,10 @@ REPO_DEBUG?=0
 ## Old config value that need to be corrected
 ifeq ($(ARCH),i686)
 	ARCH=i586
+endif
+# No published static prefix exists for ARMv7 yet; build its cross toolchain.
+ifeq ($(ARCH),armv7)
+	PREFIX_BINARY=0
 endif
 ## Select filesystem config
 ifeq ($(BOARD),)
@@ -144,6 +148,7 @@ endif
 
 # Automatic variables
 ROOT=$(CURDIR)
+# Make the repository's custom Redox target specs visible to rustc/Cargo.
 export RUST_COMPILER_RT_ROOT=$(ROOT)/rust/src/llvm-project/compiler-rt
 export TESTBIN?=
 RUNNING_IN_PODMAN=$(shell [ -f /run/.containerenv ] && echo 1 || echo 0)
@@ -166,6 +171,9 @@ endif
 ifeq ($(ARCH),riscv64gc)
 	export TARGET=riscv64gc-unknown-redox
 	export GNU_TARGET=riscv64-unknown-redox
+else ifeq ($(ARCH),armv7)
+	export TARGET=armv7-unknown-redox
+	export GNU_TARGET=armv7-unknown-redox
 else
 	export TARGET=$(ARCH)-unknown-redox
 	export GNU_TARGET=$(ARCH)-unknown-redox

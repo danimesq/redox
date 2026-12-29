@@ -7,6 +7,10 @@ DYNAMIC_INIT
 LIBTOOL_BUILD_AUX="${COOKBOOK_LIBTOOL_DIR:-$COOKBOOK_HOST_SYSROOT}"/share/libtool/build-aux
 cp -fpv "$LIBTOOL_BUILD_AUX"/{config.sub,config.guess,install-sh} libiberty/
 cp -fpv "$LIBTOOL_BUILD_AUX"/{compile,config.sub,config.guess,depcomp,install-sh,ltmain.sh,missing} zlib/contrib/minizip/
+# GCC 13.2.0 has generic Redox OS support but no ARMv7 architecture dispatch.
+PATCH_SCRIPT="../patch-armv7-redox.py"
+test -f "$PATCH_SCRIPT" || { echo "missing GCC ARMv7 patch script: $PATCH_SCRIPT (cwd=$PWD)" >&2; exit 1; }
+python3 "$PATCH_SCRIPT" .
 export COOKBOOK_AUTORECONF=$(
     command -v autoreconf2.69 2>/dev/null || \\
     (autoreconf --version 2>/dev/null | grep -q '2\\.69' && command -v autoreconf) || \\
@@ -58,6 +62,16 @@ if [ "${CROSS_GNU_TARGET}" = "riscv64gc-unknown-redox" ]; then
 COOKBOOK_CONFIGURE_FLAGS+=(
     --with-arch=rv64gc
     --with-abi=lp64d
+)
+fi
+
+if [ "${CROSS_GNU_TARGET}" = "armv7-unknown-redox" ]; then
+# Match the ARMv7 Redox Rust target and relibc ABI: AAPCS32 hard-float
+# with Cortex-A7 VFPv4/NEON.
+COOKBOOK_CONFIGURE_FLAGS+=(
+    --with-arch=armv7-a
+    --with-fpu=neon-vfpv4
+    --with-float=hard
 )
 fi
 
