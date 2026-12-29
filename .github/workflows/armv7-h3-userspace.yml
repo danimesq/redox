@@ -537,7 +537,14 @@ jobs:
           for name in libc.a libm.a libgcc.a libstdc++.a; do
             find "$sysroot" -type f -name "$name" -print >> "$library_list"
           done
-          grep -q '/libc.a          "$sysroot/bin/rustc" --print cfg --target armv7-unknown-redox \
+          grep -q '/libc.a$' "$library_list"
+          grep -q '/libm.a$' "$library_list"
+          while IFS= read -r library; do
+            echo "===== $library =====" >> armv7-core-library-attributes.txt
+            readelf -A "$library" >> armv7-core-library-attributes.txt
+          done < "$library_list"
+
+          "$sysroot/bin/rustc" --print cfg --target armv7-unknown-redox \
             | tee armv7-rust-cfg.txt
           grep -q 'target_arch="arm"' armv7-rust-cfg.txt
           grep -q 'target_os="redox"' armv7-rust-cfg.txt
@@ -674,7 +681,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: danimesq/bootloader
-          ref: e6590decdb1dc2f06cbc0f18836155fea2d85588
+          ref: 05e74eb21b6677cc168a8f4741bafde0c0226da1
           path: bootloader
 
       - name: Check out the paired ARMv7 kernel
