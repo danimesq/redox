@@ -111,8 +111,8 @@ jobs:
               compile("\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
               checked += 1
               index += 1
-          if checked != 4:
-              raise SystemExit(f"expected 4 embedded Python blocks, found {checked}")
+          if checked != 5:
+              raise SystemExit(f"expected 5 embedded Python blocks, found {checked}")
           print(f"validated {checked} CLI runner Python blocks")
           PY
           python3 - <<'PY'
