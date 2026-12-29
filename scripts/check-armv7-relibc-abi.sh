@@ -44,7 +44,7 @@ fi
 compiler_real=$(realpath -e -- "$compiler_input") || \
     preflight_failure "Cannot resolve ARMv7 GCC compiler path: $compiler_input"
 printf 'ARMv7 target_gcc exists: yes (%s)\n' "$compiler_input"
-printf 'ARMv7 target_gcc is executable: yes\n"
+printf 'ARMv7 target_gcc is executable: yes\n'
 
 if [[ ! -d "$sysroot_input" ]]; then
     preflight_failure "ARMv7 Relibc sysroot directory does not exist: $sysroot_input"
