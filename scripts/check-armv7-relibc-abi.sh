@@ -58,26 +58,35 @@ fi
 source_real=$(realpath -e -- "$source_input") || \
     preflight_failure "Cannot resolve ARMv7 Relibc ABI source path: $source_input"
 
-# These paths are emitted as canonical paths so CI logs reveal symlink/path mistakes.
-for required_dir in usr usr/include usr/lib; do
+# Cookbook's GCC recipe uses --with-native-system-header-dir=/include.
+# Relibc's freestanding install therefore has include/ and lib/ directly under
+# the GNU target root, not an extra usr/ directory.
+for required_dir in include lib; do
     if [[ ! -d "$sysroot_real/$required_dir" ]]; then
         preflight_failure "ARMv7 Relibc sysroot is incomplete: missing $sysroot_real/$required_dir"
     fi
 done
 for required_header in sys/types.h sys/stat.h time.h unistd.h stdint.h; do
-    if [[ ! -f "$sysroot_real/usr/include/$required_header" ]]; then
-        preflight_failure "ARMv7 Relibc sysroot is missing public header: usr/include/$required_header"
+    if [[ ! -f "$sysroot_real/include/$required_header" ]]; then
+        preflight_failure "ARMv7 Relibc sysroot is missing public header: include/$required_header"
+    fi
+done
+for required_library in libc.a libc.so crt0.o libm.a; do
+    if [[ ! -s "$sysroot_real/lib/$required_library" ]]; then
+        preflight_failure "ARMv7 Relibc sysroot is missing library/runtime file: lib/$required_library"
     fi
 done
 
-sysroot_include_real=$(realpath -e -- "$sysroot_real/usr/include") || \
-    preflight_failure "Cannot resolve sysroot include directory: $sysroot_real/usr/include"
-sysroot_lib_real=$(realpath -e -- "$sysroot_real/usr/lib") || \
-    preflight_failure "Cannot resolve sysroot library directory: $sysroot_real/usr/lib"
+sysroot_include_real=$(realpath -e -- "$sysroot_real/include") || \
+    preflight_failure "Cannot resolve sysroot include directory: $sysroot_real/include"
+sysroot_lib_real=$(realpath -e -- "$sysroot_real/lib") || \
+    preflight_failure "Cannot resolve sysroot library directory: $sysroot_real/lib"
 
 cmd=(
     "$compiler_real"
     "--sysroot=$sysroot_real"
+    -isystem
+    "$sysroot_include_real"
     -std=gnu11
     -Wall
     -Wextra
