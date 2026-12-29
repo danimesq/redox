@@ -117,6 +117,8 @@ fi
 
 {
     printf '%s\n' 'ARMV7_RELIBC_PUBLIC_ABI_PASS'
+    printf '%s\n' 'target_gcc_exists=yes'
+    printf '%s\n' 'target_gcc_executable=yes'
     printf 'compiler=%s\n' "$compiler_real"
     printf 'sysroot=%s\n' "$sysroot_real"
     printf 'sysroot_include=%s\n' "$sysroot_include_real"
