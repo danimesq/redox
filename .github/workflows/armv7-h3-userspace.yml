@@ -419,6 +419,11 @@ jobs:
           printf 'Cookbook Redoxer target: %s\n' "$resolved_target"
           printf 'Cookbook Redoxer GNU target: %s\n' "$resolved_gnu_target"
 
+      - name: Test ARMv7 Relibc ABI diagnostics in isolation
+        run: |
+          set -euo pipefail
+          bash scripts/test-armv7-relibc-abi-check.sh
+
       - name: Build the complete ARMv7 cross-toolchain and Relibc sysroot
         run: |
           set -euo pipefail
@@ -433,6 +438,10 @@ jobs:
           grep -Fq "RELIBC_CBINDGEN_INCLUDE_CONFIGURATION_PASS" armv7-prefix.log
           grep -Fq "ARMV7_RELIBC_STANDALONE_HEADER_CONTRACT_PASS" armv7-prefix.log
           grep -Fq "ARMV7_RELIBC_PUBLIC_HEADERS_PASS" armv7-prefix.log
+          grep -Fq "ARMV7_RELIBC_PUBLIC_ABI_PASS" armv7-prefix.log
+          grep -Fq "ARMv7 ABI GCC exit code: 0" armv7-prefix.log
+          test -s armv7-relibc-abi.txt
+          grep -Fxq "exit_code=0" armv7-relibc-abi.txt
 
       - name: Verify the produced hard-float toolchain ABI
         run: |
@@ -695,6 +704,10 @@ jobs:
             armv7-elf-attributes.txt
             armv7-elf-default-attributes.txt
             armv7-relibc-abi.txt
+            armv7-relibc-abi.command
+            armv7-relibc-abi.stdout
+            armv7-relibc-abi.stderr
+            armv7-relibc-abi.exit-code
             armv7-binutils-elf-header.txt
             armv7-ld-emulations.txt
             armv7-objcopy-formats.txt
