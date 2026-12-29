@@ -34,6 +34,7 @@ grep -Eq 'Class:[[:space:]]+ELF32' "$header_file" || {
 grep -Eq 'Machine:[[:space:]]+ARM([[:space:]]|$)' "$header_file" || {
     echo "ERROR: $elf_file is not an ARM ELF" >&2
     exit 1
+}
 
 entry_hex="$(awk '/Entry point address:/ { print $4; exit }' "$header_file")"
 [[ "$entry_hex" =~ ^0x[[:xdigit:]]+$ ]] || {
