@@ -82,6 +82,19 @@ for number, line in enumerate(block.splitlines(), start=1):
         raise SystemExit(
             f"unescaped shell variable in gcc-install Make recipe at block line {number}: {line}"
         )
+abi_contract = (path.parent.parent / "scripts" / "armv7-relibc-abi.c").read_text(encoding="utf-8")
+required_contracts = [
+    '_Static_assert(sizeof(off_t) == 8',
+    '_Static_assert(sizeof(time_t) == 8',
+    '_Static_assert(sizeof(ino_t) == 8',
+    '_Static_assert(sizeof(dev_t) == 8',
+    '_Static_assert(sizeof(nlink_t) == 4',
+    '_Static_assert(sizeof(blksize_t) == 4',
+    '_Static_assert(sizeof(blkcnt_t) == 8',
+]
+missing = [contract for contract in required_contracts if contract not in abi_contract]
+if missing:
+    raise SystemExit(f"ARMv7 public type ABI assertions missing: {missing}")
 if "scripts/check-armv7-relibc-abi.sh" not in block:
     raise SystemExit("gcc-install recipe does not invoke the dedicated ABI checker")
 print("ARMV7_RELIBC_ABI_MAKE_EXPANSION_PASS")
