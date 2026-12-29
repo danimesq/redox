@@ -1,6 +1,9 @@
 name: H3 ARMv7 userspace integration
 
 on:
+  push:
+    branches:
+      - armv7/elf-runtime-cli-ci-contracts-20261229
   pull_request:
     branches:
       - main
