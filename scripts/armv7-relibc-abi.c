@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stddef.h>
 #include <sys/types.h>
+#include <sys/stat.h>
 #include <stdint.h>
 #include <inttypes.h>
 #include <sys/timeb.h>
@@ -30,6 +31,13 @@ _Static_assert(__builtin_types_compatible_p(intptr_t, __INTPTR_TYPE__),
 _Static_assert(__builtin_types_compatible_p(uintptr_t, __UINTPTR_TYPE__),
                "Relibc uintptr_t must match GCC __UINTPTR_TYPE__");
 _Static_assert(sizeof(ssize_t) == sizeof(size_t), "ssize_t width mismatch");
+_Static_assert(sizeof(off_t) == 8, "ARMv7 off_t must be 64-bit");
+_Static_assert(sizeof(time_t) == 8, "ARMv7 time_t must be 64-bit");
+_Static_assert(sizeof(ino_t) == 8, "ARMv7 ino_t must be 64-bit");
+_Static_assert(sizeof(dev_t) == 8, "ARMv7 dev_t must be 64-bit");
+_Static_assert(sizeof(nlink_t) == 4, "ARMv7 nlink_t follows 32-bit unsigned long");
+_Static_assert(sizeof(blksize_t) == 4, "ARMv7 blksize_t follows 32-bit long");
+_Static_assert(sizeof(blkcnt_t) == 8, "ARMv7 blkcnt_t must be 64-bit");
 _Static_assert((ssize_t)-1 < 0, "ssize_t must be signed");
 _Static_assert(sizeof(double) == 8, "AAPCS32 double must be binary64");
 _Static_assert(sizeof(long double) == sizeof(double),
