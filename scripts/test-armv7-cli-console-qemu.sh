@@ -77,6 +77,14 @@ mkdir -p "$(dirname "$QEMU_LOG")" "$(dirname "$SCANOUT_PPM")"
 rm -f "$QMP_SOCKET" "$BOOT_DISK" "$ROOT_DISK" "$SCANOUT_PPM" "$CLI_SCREENSHOT" "$KIBI_SCREENSHOT"
 
 cp -a "$ROOTFS_DIR/." "$ROOT_DIR/"
+# Ion reads ~/.config/ion/initrc only after login has spawned the shell. This
+# marker therefore proves authentication and startup-script execution, rather
+# than merely proving that QMP delivered keyboard events.
+mkdir -p "$ROOT_DIR/home/user/.config/ion"
+cat > "$ROOT_DIR/home/user/.config/ion/initrc" <<'ION'
+echo ARMV7_CLI_AUTHENTICATED > /scheme/debug/no-preserve
+ION
+chmod 0644 "$ROOT_DIR/home/user/.config/ion/initrc"
 mkdir -p "$ROOT_DIR/usr/lib/boot"
 cp "$KERNEL_ELF" "$ROOT_DIR/usr/lib/boot/kernel"
 cp "$INITFS_IMAGE" "$ROOT_DIR/usr/lib/boot/initfs"
@@ -336,22 +344,15 @@ def wait_marker(marker, timeout=8):
 def capture(path):
     command("screendump", {"filename": path})
 
-# Empty password for the configured Minimal 'user' account. Retry the login
-# handshake so a slow framebuffer/getty startup cannot silently consume input.
-for attempt in range(8):
-    text("user")
-    enter()
-    time.sleep(0.5)
-    enter()  # submit an empty password when login presents that prompt
-    time.sleep(1.5)
-    text("echo rduxcliok > /scheme/debug/no-preserve")
-    enter()
-    if wait_marker("rduxcliok", timeout=5):
-        break
-else:
+# The test account has an empty password. Login starts Ion immediately after
+# accepting the username; Ion's initrc writes the authenticated marker.
+# Never send a test command until that marker is observed.
+text("user")
+enter()
+if not wait_marker("ARMV7_CLI_AUTHENTICATED", timeout=60):
     raise SystemExit(
-        "USB keyboard did not reach an authenticated Ion shell; "
-        "no rduxcliok debug marker appeared"
+        "login did not reach the authenticated Ion initrc marker; "
+        "no test command was sent to an unauthenticated prompt"
     )
 
 # Exercise a real utility and make its output visible in the serial evidence.
@@ -404,6 +405,6 @@ if changed < 20:
 print(f"KIBI_FRAMEBUFFER_CAPTURE_PASS changed_samples={changed}")
 PY
 
-grep -Fq "rduxcliok" "$QEMU_LOG"
+grep -Fq "ARMV7_CLI_AUTHENTICATED" "$QEMU_LOG"
 grep -Fq "rdux-cli-editor-ok" "$QEMU_LOG"
 echo "PASS: graphical CLI login, USB keyboard input, Ion command, ls, Kibi save/readback and QMP screenshots."

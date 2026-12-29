@@ -10,6 +10,14 @@ compiler = "clang"
 script = """
 DYNAMIC_INIT
 
+# Relibc's <elf.h> owns PT_ARM_EXIDX; upstream AddressSpace.hpp references
+# that ELF program-header constant in the ARM EHABI path but does not include
+# its declaring header on this target. Keep this target-scoped and idempotent.
+if [ "${TARGET}" = "armv7-unknown-redox" ]; then
+    python3 "${COOKBOOK_RECIPE}/patch-armv7-elf-header.py" \
+        "${COOKBOOK_SOURCE}/libunwind/src/AddressSpace.hpp"
+fi
+
 generate_cookbook_cmake_file "$COOKBOOK_HOST_TARGET" "" "$COOKBOOK_TOOLCHAIN" native.cmake
 
 COOKBOOK_CMAKE_FLAGS+=(
