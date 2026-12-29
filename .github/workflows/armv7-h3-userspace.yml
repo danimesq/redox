@@ -442,6 +442,8 @@ jobs:
           grep -Fq "ARMv7 ABI GCC exit code: 0" armv7-prefix.log
           test -s armv7-relibc-abi.txt
           grep -Fxq "exit_code=0" armv7-relibc-abi.txt
+          grep -Fxq "target_gcc_exists=yes" armv7-relibc-abi.txt
+          grep -Fxq "target_gcc_executable=yes" armv7-relibc-abi.txt
 
       - name: Verify the produced hard-float toolchain ABI
         run: |
