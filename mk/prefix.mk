@@ -297,21 +297,14 @@ else
 # Validate the GCC/Relibc public C ABI before compiling libgcc.
 ifeq ($(TARGET),armv7-unknown-redox)
 	@echo "Checking ARMv7 GCC and Relibc public type compatibility"
-	@set -e; \
-		target_gcc="$(ROOT)/$@.partial/bin/$(GNU_TARGET)-gcc"; \
-		test -x "$target_gcc"; \
-		"$target_gcc" --sysroot="$(RELIBC_FREESTANDING_INSTALL)/$(GNU_TARGET)" \
-			-std=gnu11 -Wall -Wextra -Werror -fsyntax-only \
-			"$(ROOT)/scripts/armv7-relibc-abi.c"; \
-		printf '%s\n' \
-			"ARMV7_RELIBC_PUBLIC_ABI_PASS" \
-			"compiler=$target_gcc" \
-			"sysroot=$(RELIBC_FREESTANDING_INSTALL)/$(GNU_TARGET)" \
-			> "$(ROOT)/armv7-relibc-abi.txt"; \
-		cat "$(ROOT)/armv7-relibc-abi.txt"
+	@"$(ROOT)/scripts/check-armv7-relibc-abi.sh" \
+		"$(ROOT)/$@.partial/bin/$(GNU_TARGET)-gcc" \
+		"$(RELIBC_FREESTANDING_INSTALL)/$(GNU_TARGET)" \
+		"$(ROOT)/scripts/armv7-relibc-abi.c" \
+		"$(ROOT)/armv7-relibc-abi"
 endif
 # libgcc and freestanding libstdcxx
-	export PATH="$(ROOT)/$@.partial/bin:$PATH" && \
+	export PATH="$(ROOT)/$@.partial/bin:$$PATH" && \
 	$(MAKE) -C "$(ROOT)/$(GCC_TARGET)/build" all-target-libgcc all-target-libstdc++-v3 && \
 	$(MAKE) -C "$(ROOT)/$(GCC_TARGET)/build" install-target-libgcc install-target-libstdc++-v3 DESTDIR="$(ROOT)/$@-build.partial/usr"
 	cp -r "$@-build.partial/usr/". "$@.partial"
