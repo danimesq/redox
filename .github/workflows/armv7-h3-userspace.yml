@@ -57,9 +57,11 @@ jobs:
             scripts/test-armv7-elf-contract.py \
             scripts/check-armv7-initfs-order.py \
             scripts/check-armv7-cli-rootfs.py \
+            scripts/test-armv7-unit-contracts.py \
             scripts/test-armv7-llvm-pt-arm-exidx.py \
             recipes/dev/llvm-rt21/patch-armv7-elf-header.py
           python3 scripts/test-armv7-elf-contract.py
+          python3 scripts/test-armv7-unit-contracts.py
           python3 scripts/test-armv7-llvm-pt-arm-exidx.py
           python3 - <<'PY'
           from pathlib import Path

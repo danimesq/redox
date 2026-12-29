@@ -282,3 +282,32 @@ The H3 MMC scope is already documented in the pinned Base snapshot:
 the still-missing strong dependency for a persistent SD-backed rootfs. The
 loader currently stages RedoxFS in RAM. No duplicate MMC claim is introduced
 here.
+
+
+## 🌈 CLI login and startup-order regression checks
+
+The QEMU CLI acceptance no longer guesses at login timing or retries usernames
+with fixed sleeps. It relocates only the test account's home inside the
+temporary guest image, places an Ion `initrc` marker there, submits the
+username once, and waits for `ARMV7_CLI_AUTHENTICATED` before sending any
+shell command. The marker is emitted by Ion after login has spawned the
+interactive shell, so a consumed username or unauthenticated prompt cannot
+be mistaken for a successful login.
+
+The CLI rootfs checker now validates the actual minimal-console startup graph:
+`30_console.target`, its debug and VT2 gettys, `00_base.target`, the PTY
+daemon, fbcond, and the `30_console_switch` script that routes input to VT2.
+It also verifies the installed XHCI PCI matcher and the USB hub/HID interface
+driver table plus the corresponding executable drivers. These are the
+software prerequisites for the QEMU XHCI keyboard test; they do not claim
+physical Orange Pi One EHCI/OHCI support.
+
+The InitFS checker validates the generated unit TOML, not only source files.
+It checks that pcid-spawner is a synchronous oneshot with
+`--wait-for-storage`, the driver target includes HWD and PCI spawner, HWD
+signals readiness, the graphics target includes inputd, and the drawbench
+oneshot is queued before the rootfs transition. This ordering follows the
+pinned Base `UnitStore` post-order traversal and its reverse declaration
+order for weak dependencies. The synchronous oneshot requirement is
+intentional: the queue ordering would not by itself guarantee readiness for
+an asynchronous service.

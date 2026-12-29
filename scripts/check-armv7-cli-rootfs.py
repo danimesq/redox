@@ -38,8 +38,44 @@ def main():
         require(not (root / "usr/bin" / binary).exists(), f"desktop binary {binary} is present")
     require("50_orbital.service" not in root_units, "Orbital startup unit is present in CLI profile")
 
-    for name in ("getty@.service", "fbcond@.service", "00_ptyd.service"):
+    # QEMU's usb-kbd is attached to XHCI; verify the guest-side driver chain.
+    for binary in ("xhcid", "usbhubd", "usbhidd"):
+        path = root / "usr/lib/drivers" / binary
+        require(path.is_file() and bool(path.stat().st_mode & 0o111),
+                f"missing executable USB driver {path}")
+    xhci_pci_table = root / "usr/lib/pcid.d/xhcid.toml"
+    require(xhci_pci_table.is_file(), "XHCI PCI matching table is missing")
+    xhci_pci_source = xhci_pci_table.read_text(encoding="utf-8")
+    require("class = 0x0C" in xhci_pci_source and "interface = 0x30" in xhci_pci_source,
+            "XHCI PCI class/interface match is missing")
+    xhci_usb_table = root / "usr/lib/xhcid.d/drivers.toml"
+    require(xhci_usb_table.is_file(), "XHCI USB interface driver table is missing")
+    xhci_usb_source = xhci_usb_table.read_text(encoding="utf-8")
+    require('"usbhubd"' in xhci_usb_source and '"usbhidd"' in xhci_usb_source,
+            "XHCI does not have both hub and HID interface drivers")
+
+    for name in ("getty@.service", "fbcond@.service", "00_ptyd.service",
+                 "30_console.target", "30_getty_debug.service", "00_base.target"):
         require(name in root_units, f"missing rootfs startup unit {name}")
+    console_target = root_units["30_console.target"].get("unit", {}).get("requires_weak", [])
+    require("getty@2.service" in console_target, "console target does not schedule the graphical VT2 getty")
+    require("30_getty_debug.service" in console_target, "console target does not schedule the debug getty")
+    require("00_base.target" in console_target, "console target is missing base service readiness")
+    base_target = root_units["00_base.target"].get("unit", {}).get("requires_weak", [])
+    require("00_ptyd.service" in base_target, "base target does not schedule the PTY daemon")
+    debug_getty = root_units["30_getty_debug.service"]
+    require(debug_getty.get("service", {}).get("cmd") == "getty", "debug console does not launch getty")
+    require(debug_getty.get("service", {}).get("args") == ["/scheme/debug/no-preserve", "-J"],
+            "debug getty command arguments changed")
+    require(debug_getty.get("service", {}).get("type") == "oneshot_async",
+            "debug getty service type changed")
+    switch_script = root / "usr/lib/init.d/30_console_switch"
+    require(switch_script.is_file(), "minimal CLI console-switch startup script is missing")
+    switch_source = switch_script.read_text(encoding="utf-8")
+    require("requires_weak 30_console.target" in switch_source,
+            "console-switch script does not load 30_console.target")
+    require("inputd -A 2" in switch_source,
+            "console-switch script does not route input to the graphical VT2")
     getty = root_units["getty@.service"]
     getty_unit, getty_service = getty.get("unit", {}), getty.get("service", {})
     weak = getty_unit.get("requires_weak", [])

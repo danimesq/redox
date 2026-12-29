@@ -77,14 +77,43 @@ mkdir -p "$(dirname "$QEMU_LOG")" "$(dirname "$SCANOUT_PPM")"
 rm -f "$QMP_SOCKET" "$BOOT_DISK" "$ROOT_DISK" "$SCANOUT_PPM" "$CLI_SCREENSHOT" "$KIBI_SCREENSHOT"
 
 cp -a "$ROOTFS_DIR/." "$ROOT_DIR/"
-# Ion reads ~/.config/ion/initrc only after login has spawned the shell. This
-# marker therefore proves authentication and startup-script execution, rather
-# than merely proving that QMP delivered keyboard events.
-mkdir -p "$ROOT_DIR/home/user/.config/ion"
-cat > "$ROOT_DIR/home/user/.config/ion/initrc" <<'ION'
+# Redirect the test account's home to a writable temporary directory.
+# The packaged /home/user is intentionally mode 0700 and owned by guest UID
+# 1000; writing into it as the host runner would either fail or create files
+# the guest user cannot read. This isolated QEMU image only uses this test home.
+python3 - "$ROOT_DIR/etc/passwd" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+lines = path.read_text(encoding="utf-8").splitlines()
+found = False
+for index, line in enumerate(lines):
+    fields = line.split(";")
+    if fields[0] != "user":
+        continue
+    if len(fields) != 6:
+        raise SystemExit(f"unexpected /etc/passwd row for user: {line!r}")
+    fields[4] = "/tmp/armv7-cli-home"
+    lines[index] = ";".join(fields)
+    found = True
+if not found:
+    raise SystemExit("configured test account 'user' is missing from /etc/passwd")
+path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+mkdir -p "$ROOT_DIR/tmp/armv7-cli-home/.config/ion"
+mkdir -p "$ROOT_DIR/tmp/armv7-cli-home/.local/share/ion"
+chmod 1777 "$ROOT_DIR/tmp"
+chmod 0755 "$ROOT_DIR/tmp/armv7-cli-home" \
+    "$ROOT_DIR/tmp/armv7-cli-home/.config" \
+    "$ROOT_DIR/tmp/armv7-cli-home/.config/ion" \
+    "$ROOT_DIR/tmp/armv7-cli-home/.local" \
+    "$ROOT_DIR/tmp/armv7-cli-home/.local/share" \
+    "$ROOT_DIR/tmp/armv7-cli-home/.local/share/ion"
+cat > "$ROOT_DIR/tmp/armv7-cli-home/.config/ion/initrc" <<'ION'
 echo ARMV7_CLI_AUTHENTICATED > /scheme/debug/no-preserve
 ION
-chmod 0644 "$ROOT_DIR/home/user/.config/ion/initrc"
+chmod 0644 "$ROOT_DIR/tmp/armv7-cli-home/.config/ion/initrc"
 mkdir -p "$ROOT_DIR/usr/lib/boot"
 cp "$KERNEL_ELF" "$ROOT_DIR/usr/lib/boot/kernel"
 cp "$INITFS_IMAGE" "$ROOT_DIR/usr/lib/boot/initfs"
