@@ -15,7 +15,7 @@ for header in sys/types.h sys/stat.h time.h unistd.h stdint.h; do
     : > "$sysroot/include/$header"
 done
 for library in libc.a libc.so crt0.o libm.a; do
-    printf 'fixture %s\\n' "$library" > "$sysroot/lib/$library"
+    printf '%s\n' "fixture $library" > "$sysroot/lib/$library"
 done
 
 mock_gcc="$work/mock-armv7-gcc"
