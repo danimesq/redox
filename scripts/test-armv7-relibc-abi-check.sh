@@ -26,7 +26,7 @@ MOCK
 chmod +x "$mock_gcc"
 
 # Success path: arguments and both output streams must be preserved verbatim.
-if ! "$checker" "$mock_gcc" "$sysroot" "$abi_source" "$work/success/armv7-relibc-abi"; then
+if ! bash "$checker" "$mock_gcc" "$sysroot" "$abi_source" "$work/success/armv7-relibc-abi"; then
     printf 'success-path isolated ABI checker test failed\n' >&2
     exit 1
 fi
@@ -42,7 +42,7 @@ grep -Fxq 'target_gcc_executable=yes' "$work/success/armv7-relibc-abi.txt"
 
 # Failure path: keep stdout/stderr and return the compiler's exact nonzero status.
 set +e
-MOCK_GCC_EXIT_CODE=23 "$checker" "$mock_gcc" "$sysroot" "$abi_source" "$work/failure/armv7-relibc-abi" >/dev/null 2>&1
+MOCK_GCC_EXIT_CODE=23 bash "$checker" "$mock_gcc" "$sysroot" "$abi_source" "$work/failure/armv7-relibc-abi" >/dev/null 2>&1
 status=$?
 set -e
 [[ $status -eq 23 ]]
@@ -52,7 +52,7 @@ cmp "$work/expected.stderr" "$work/failure/armv7-relibc-abi.stderr"
 
 # Preflight path validation: a missing compiler must fail before execution and be recorded.
 set +e
-"$checker" "$work/not-a-compiler" "$sysroot" "$abi_source" "$work/missing/armv7-relibc-abi" >/dev/null 2>&1
+bash "$checker" "$work/not-a-compiler" "$sysroot" "$abi_source" "$work/missing/armv7-relibc-abi" >/dev/null 2>&1
 status=$?
 set -e
 [[ $status -eq 2 ]]
