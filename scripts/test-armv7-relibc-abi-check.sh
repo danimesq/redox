@@ -9,10 +9,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 sysroot="$work/sysroot"
-mkdir -p "$sysroot/usr/include/sys" "$sysroot/usr/lib"
+mkdir -p "$sysroot/include/sys" "$sysroot/lib"
 for header in sys/types.h sys/stat.h time.h unistd.h stdint.h; do
-    mkdir -p "$sysroot/usr/include/$(dirname "$header")"
-    : > "$sysroot/usr/include/$header"
+    mkdir -p "$sysroot/include/$(dirname "$header")"
+    : > "$sysroot/include/$header"
+done
+for library in libc.a libc.so crt0.o libm.a; do
+    printf 'fixture %s\\n' "$library" > "$sysroot/lib/$library"
 done
 
 mock_gcc="$work/mock-armv7-gcc"
@@ -36,6 +39,9 @@ cmp "$work/expected.stdout" "$work/success/armv7-relibc-abi.stdout"
 cmp "$work/expected.stderr" "$work/success/armv7-relibc-abi.stderr"
 grep -Fxq '0' "$work/success/armv7-relibc-abi.exit-code"
 grep -Fq -- "--sysroot=$(realpath -e "$sysroot")" "$work/success/armv7-relibc-abi.command"
+grep -Fq -- "-isystem $(realpath -e "$sysroot")/include" "$work/success/armv7-relibc-abi.command"
+grep -Fxq "sysroot_include=$(realpath -e "$sysroot")/include" "$work/success/armv7-relibc-abi.txt"
+grep -Fxq "sysroot_lib=$(realpath -e "$sysroot")/lib" "$work/success/armv7-relibc-abi.txt"
 grep -Fxq 'ARMV7_RELIBC_PUBLIC_ABI_PASS' "$work/success/armv7-relibc-abi.txt"
 grep -Fxq 'target_gcc_exists=yes' "$work/success/armv7-relibc-abi.txt"
 grep -Fxq 'target_gcc_executable=yes' "$work/success/armv7-relibc-abi.txt"
