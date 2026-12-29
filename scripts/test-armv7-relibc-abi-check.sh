@@ -37,6 +37,8 @@ cmp "$work/expected.stderr" "$work/success/armv7-relibc-abi.stderr"
 grep -Fxq '0' "$work/success/armv7-relibc-abi.exit-code"
 grep -Fq -- "--sysroot=$(realpath -e "$sysroot")" "$work/success/armv7-relibc-abi.command"
 grep -Fxq 'ARMV7_RELIBC_PUBLIC_ABI_PASS' "$work/success/armv7-relibc-abi.txt"
+grep -Fxq 'target_gcc_exists=yes' "$work/success/armv7-relibc-abi.txt"
+grep -Fxq 'target_gcc_executable=yes' "$work/success/armv7-relibc-abi.txt"
 
 # Failure path: keep stdout/stderr and return the compiler's exact nonzero status.
 set +e
