@@ -38,13 +38,29 @@ jobs:
           set -euo pipefail
           ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/armv7-h3-userspace.yml"); YAML.parse_file(".github/workflows/armv7-contracts-preflight.yml"); puts "ARMV7_WORKFLOW_YAML_PARSE_PASS"'
 
-      - name: Validate libc++ POSIX feature-test configuration
+      - name: Validate libc++ POSIX compile-command gate
         run: |
           set -euo pipefail
-          recipe=recipes/dev/llvm-rt21/recipe.toml
-          grep -Fq -- '-DCMAKE_C_FLAGS="-D_POSIX_C_SOURCE=200809L"' "$recipe"
-          grep -Fq -- '-DCMAKE_CXX_FLAGS="-D_POSIX_C_SOURCE=200809L --std=gnu++11"' "$recipe"
-          echo "ARMV7_LIBCXX_POSIX_FEATURE_LEVEL_PASS"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          recipe = Path("recipes/dev/llvm-rt21/recipe.toml").read_text()
+          required = (
+              "-DLIBCXX_ADDITIONAL_COMPILE_FLAGS=-D_POSIX_C_SOURCE=200809L",
+              "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
+              "check_armv7_libcxx_posix_flags.py",
+          )
+          for marker in required:
+              if marker not in recipe:
+                  raise SystemExit(f"missing effective libc++ POSIX gate: {marker}")
+          if '-DCMAKE_CXX_FLAGS="-D_POSIX_C_SOURCE=200809L' in recipe:
+              raise SystemExit("do not rely on outer CMAKE_CXX_FLAGS for the runtimes sub-build")
+          print("ARMV7_LIBCXX_POSIX_RECIPE_CONTRACT_PASS")
+          PY
+          python3 -m py_compile \
+            recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py \
+            scripts/test-armv7-libcxx-posix-flags.py
+          python3 scripts/test-armv7-libcxx-posix-flags.py
 
       - name: Validate shell and Python source
         run: |
@@ -59,7 +75,9 @@ jobs:
             scripts/check-armv7-cli-rootfs.py \
             scripts/test-armv7-unit-contracts.py \
             scripts/test-armv7-llvm-pt-arm-exidx.py \
-            recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+            scripts/test-armv7-libcxx-posix-flags.py \
+            recipes/dev/llvm-rt21/patch-armv7-elf-header.py \
+            recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py
           python3 scripts/test-armv7-elf-contract.py
           python3 scripts/test-armv7-unit-contracts.py
           python3 scripts/test-armv7-llvm-pt-arm-exidx.py
