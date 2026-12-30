@@ -5,12 +5,14 @@ on:
     branches:
       - armv7/elf-runtime-cli-ci-contracts-20261229
       - armv7/relibc-clock-headers-20261230
+      - armv7/cli-auth-home-persistence-20261230
   pull_request:
     branches:
       - main
       - armv7/userspace-build-preparation-20261224
       - armv7/cli-graphics-orangepi-one-recipe-20261226
       - armv7/elf-runtime-cli-ci-contracts-20261229
+      - armv7/relibc-clock-headers-20261230
     paths:
       - ".cargo/**"
       - ".gitlab-ci.yml"
@@ -132,6 +134,12 @@ jobs:
               raise SystemExit(f"CLI keyboard helper cannot type characters used by its commands: {unsupported!r}")
           print(f"validated keyboard character coverage for {len(commands)} literal commands")
           PY
+          grep -Fq 'file:/opt/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'ARMV7_CLI_AUTHENTICATED' scripts/test-armv7-cli-console-qemu.sh
+          if grep -Fq '/tmp/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh; then
+            echo "CLI login marker home must survive Base's 00_tmp cleanup" >&2
+            exit 1
+          fi
 
       - name: Enforce the conservative 576p display baseline
         run: |
