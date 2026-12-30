@@ -46,7 +46,9 @@ jobs:
 
           recipe = Path("recipes/dev/llvm-rt21/recipe.toml").read_text()
           required = (
-              "-DLIBCXX_ADDITIONAL_COMPILE_FLAGS=-D_POSIX_C_SOURCE=200809L",
+              '-DLIBCXX_ADDITIONAL_COMPILE_FLAGS="-D__redox__;-D_POSIX_C_SOURCE=200809L"',
+              "-D__redox__",
+              "-D_POSIX_C_SOURCE=200809L",
               "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
               "check_armv7_libcxx_posix_flags.py",
           )
@@ -55,7 +57,7 @@ jobs:
                   raise SystemExit(f"missing effective libc++ POSIX gate: {marker}")
           if '-DCMAKE_CXX_FLAGS="-D_POSIX_C_SOURCE=200809L' in recipe:
               raise SystemExit("do not rely on outer CMAKE_CXX_FLAGS for the runtimes sub-build")
-          print("ARMV7_LIBCXX_POSIX_RECIPE_CONTRACT_PASS")
+          print("ARMV7_LIBCXX_TARGET_AND_POSIX_RECIPE_CONTRACT_PASS")
           PY
           python3 -m py_compile \
             recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py \
