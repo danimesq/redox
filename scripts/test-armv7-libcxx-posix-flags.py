@@ -13,7 +13,7 @@ from check_armv7_libcxx_posix_flags import validate_compile_commands
 
 GOOD_COMMAND = (
     "clang++ --target=armv7-unknown-redox "
-    "-D_POSIX_C_SOURCE=200809L -std=c++23 "
+    "-D__redox__ -D_POSIX_C_SOURCE=200809L -std=c++23 "
     "-c /build/libcxx/src/chrono.cpp"
 )
 
@@ -37,6 +37,7 @@ def main():
             "file": "libcxx/src/chrono.cpp",
             "arguments": [
                 "clang++",
+                "-D__redox__",
                 "-D_POSIX_C_SOURCE=200809L",
                 "-std=c++23",
                 "-c",
@@ -50,7 +51,16 @@ def main():
     must_reject(
         [{
             "file": "/build/libcxx/src/chrono.cpp",
-            "command": "clang++ -std=c++23 -c /build/libcxx/src/chrono.cpp",
+            "command": "clang++ -D_POSIX_C_SOURCE=200809L -std=c++23 "
+            "-c /build/libcxx/src/chrono.cpp",
+        }],
+        "chrono.cpp without the Redox target macro",
+    )
+    must_reject(
+        [{
+            "file": "/build/libcxx/src/chrono.cpp",
+            "command": "clang++ -D__redox__ -std=c++23 "
+            "-c /build/libcxx/src/chrono.cpp",
         }],
         "chrono.cpp without the POSIX feature macro",
     )
