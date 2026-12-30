@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/armv7-h3-userspace.yml"); YAML.parse_file(".github/workflows/armv7-contracts-preflight.yml"); puts "ARMV7_WORKFLOW_YAML_PARSE_PASS"'
 
-      - name: Validate libc++ POSIX compile-command gate
+      - name: Validate libc++ target and POSIX compile-command gate
         run: |
           set -euo pipefail
           python3 - <<'PY'
