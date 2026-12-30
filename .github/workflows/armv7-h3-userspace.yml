@@ -60,6 +60,9 @@ jobs:
           set -euo pipefail
           bash -n scripts/test-armv7-virtio-gpu-qemu.sh
           bash -n scripts/check-armv7-elf.sh
+          bash -n recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh
+          bash -n scripts/test-armv7-libcxx-prebuild-gate.sh
+          bash scripts/test-armv7-libcxx-prebuild-gate.sh
           python3 -m py_compile \
             scripts/check-armv7-elf.py \
             scripts/test-armv7-elf-contract.py \
@@ -67,10 +70,13 @@ jobs:
             scripts/check-armv7-cli-rootfs.py \
             scripts/test-armv7-unit-contracts.py \
             scripts/test-armv7-llvm-pt-arm-exidx.py \
-            recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+            recipes/dev/llvm-rt21/patch-armv7-elf-header.py \
+            recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py \
+            scripts/test-armv7-libcxx-posix-flags.py
           python3 scripts/test-armv7-elf-contract.py
           python3 scripts/test-armv7-unit-contracts.py
           python3 scripts/test-armv7-llvm-pt-arm-exidx.py
+          python3 scripts/test-armv7-libcxx-posix-flags.py
           python3 - <<'PY'
           from pathlib import Path
 
@@ -156,7 +162,7 @@ jobs:
               exit 1
             fi
           done
-          grep -Fq 'rev = "3c45871df28a1831e70d2346a4ef9a133d06b1af"' recipes/core/base/recipe.toml
+          grep -Fq 'rev = "b4fb280da9680417598c2aa9cd4004602fd37ce9"' recipes/core/base/recipe.toml
           if grep -Fq "d084ea2191c8e5c6ec54634772a37bd61d066494" docs/armv7-userspace-build-readiness.md; then
             echo "Readiness documentation still describes the wrong Base snapshot" >&2
             exit 1
@@ -169,7 +175,7 @@ jobs:
           fi
           # Validate the exact Base source commit pinned by the Orange Pi recipe.
           base_source="$RUNNER_TEMP/base-drawbench-main.rs"
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/3c45871df28a1831e70d2346a4ef9a133d06b1af/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/b4fb280da9680417598c2aa9cd4004602fd37ce9/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
           grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
           grep -Fq 'default 720x576 (576p) mode' "$base_source"
 

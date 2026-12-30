@@ -71,16 +71,18 @@ if [ "${TARGET}" = "armv7-unknown-redox" ]; then
         -DLIBCXX_ADDITIONAL_COMPILE_FLAGS="-D__redox__;-D_POSIX_C_SOURCE=200809L"
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     )
+
+    # cookbook_cmake builds immediately after configuring. Intercept its
+    # first Ninja call so a bad compile database fails before any C++ object
+    # is compiled. The install invocation deliberately bypasses the gate.
+    export ARMV7_LIBCXX_RECIPE="${COOKBOOK_RECIPE}"
+    export ARMV7_LIBCXX_BUILD="${COOKBOOK_BUILD}"
+    export ARMV7_LIBCXX_NINJA="${COOKBOOK_NINJA}"
+    COOKBOOK_NINJA="${COOKBOOK_RECIPE}/ninja-armv7-libcxx-checked.sh"
+    export COOKBOOK_NINJA
 fi
 
 cookbook_cmake
-
-# Check the generated compiler invocation, not merely the recipe text. This
-# catches regressions where an outer CMake flag is lost by the LLVM sub-build.
-if [ "${TARGET}" = "armv7-unknown-redox" ]; then
-    python3 "${COOKBOOK_RECIPE}/check_armv7_libcxx_posix_flags.py" \
-        "${COOKBOOK_BUILD}/compile_commands.json"
-fi
 
 # The target must publish the pthread-backed libc++ configuration, not merely
 # pass pthread linker flags to libc++abi.
