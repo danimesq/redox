@@ -323,3 +323,11 @@ pinned Base `UnitStore` post-order traversal and its reverse declaration
 order for weak dependencies. The synchronous oneshot requirement is
 intentional: the queue ordering would not by itself guarantee readiness for
 an asynchronous service.
+
+The Redox #10 integration lane must pin the exact reviewed Relibc follow-up
+commit, not an intermediate commit from the same branch. Its recipe and
+freestanding-target contract both pin
+`d4f1f6502d6f8abe9d504b3a64beb9d9545946bb`, which includes the C
+`_Static_assert` checks for the two Redox clock IDs. The same lane's
+generated-header gate verifies the actual emitted `time.h` macros before
+building LLVM's runtime packages.
