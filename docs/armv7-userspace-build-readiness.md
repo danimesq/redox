@@ -183,9 +183,12 @@ is still pending.
 ## 🌈 Deterministic graphics test integration
 
 The ARMv7 Base recipe is pinned to
-`danimesq/base` revision `7ab2c17812bbe4c19b014e8219da4afd1e577e30`
-(the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
-That revision includes an opt-in `drawbench --smoke` mode that paints eight
+`danimesq/base` revision `3c45871df28a1831e70d2346a4ef9a133d06b1af`
+([base PR #20](https://github.com/danimesq/base/pull/20), stacked on
+[base PR #15](https://github.com/danimesq/base/pull/15)).
+It carries the opt-in `drawbench --smoke` mode from PR #15 and adds
+test-only getty/USB-HID readiness markers for the CLI acceptance. The
+revision includes an opt-in `drawbench --smoke` mode that paints eight
 ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
 The standard Base image is unchanged unless `ARMV7_GFX_SMOKE=1` is passed.
 

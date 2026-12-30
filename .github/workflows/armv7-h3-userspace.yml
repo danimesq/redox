@@ -156,7 +156,7 @@ jobs:
               exit 1
             fi
           done
-          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
+          grep -Fq 'rev = "3c45871df28a1831e70d2346a4ef9a133d06b1af"' recipes/core/base/recipe.toml
           if grep -Fq "d084ea2191c8e5c6ec54634772a37bd61d066494" docs/armv7-userspace-build-readiness.md; then
             echo "Readiness documentation still describes the wrong Base snapshot" >&2
             exit 1
@@ -169,7 +169,7 @@ jobs:
           fi
           # Validate the exact Base source commit pinned by the Orange Pi recipe.
           base_source="$RUNNER_TEMP/base-drawbench-main.rs"
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/3c45871df28a1831e70d2346a4ef9a133d06b1af/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
           grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
           grep -Fq 'default 720x576 (576p) mode' "$base_source"
 
