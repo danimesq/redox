@@ -102,6 +102,31 @@ if not found:
     raise SystemExit("configured test account 'user' is missing from /etc/passwd")
 path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 PY
+
+# Enable readiness markers only in this disposable guest image. The PCID
+# spawner's environment is inherited by xhcid and its USB HID subdrivers.
+python3 - "$ROOT_DIR/usr/lib/init.d/00_pcid-spawner.service" "$ROOT_DIR/usr/lib/init.d/getty@.service" <<'PY'
+import pathlib
+import sys
+
+for raw_path in sys.argv[1:]:
+    path = pathlib.Path(raw_path)
+    if not path.is_file():
+        raise SystemExit(f"missing init unit required for CLI readiness gating: {path}")
+    content = path.read_text(encoding="utf-8")
+    if "ARMV7_CLI_SMOKE_READY" in content:
+        raise SystemExit(f"CLI readiness environment already exists in {path}")
+    section = "[service]\n"
+    if content.count(section) != 1:
+        raise SystemExit(f"expected exactly one [service] section in {path}")
+    content = content.replace(
+        section,
+        section + 'envs = { ARMV7_CLI_SMOKE_READY = "1" }\n',
+        1,
+    )
+    path.write_text(content, encoding="utf-8")
+PY
+
 mkdir -p "$ROOT_DIR/opt/armv7-cli-home/.config/ion"
 mkdir -p "$ROOT_DIR/opt/armv7-cli-home/.local/share/ion"
 chmod 0777 "$ROOT_DIR/opt" "$ROOT_DIR/opt/armv7-cli-home" \
@@ -274,6 +299,11 @@ echo "PASS: ARMv7 VirtIO-GPU scanout captured before rootfs startup."
 # and Init has switched its unit/configuration view to the mounted filesystem.
 # This is a real boot milestone, not a guessed delay.
 wait_for_marker "init: switchroot to /usr /etc" 120
+
+# switchroot precedes rootfs unit startup. Wait for both the VT2 login child
+# and the fully configured USB HID input endpoint before sending the username.
+wait_for_marker "ARMV7_GETTY_READY tty=2" 120
+wait_for_marker "ARMV7_USB_HID_READY" 120
 
 # Type through the emulated USB keyboard. Writing command output to the
 # existing debug scheme creates serial markers that CI can assert without OCR.

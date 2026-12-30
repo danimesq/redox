@@ -298,13 +298,23 @@ here.
 
 ## 🌈 CLI login and startup-order regression checks
 
-The QEMU CLI acceptance no longer guesses at login timing or retries usernames
-with fixed sleeps. It relocates only the test account's home inside the
-temporary guest image, places an Ion `initrc` marker there, submits the
-username once, and waits for `ARMV7_CLI_AUTHENTICATED` before sending any
-shell command. The marker is emitted by Ion after login has spawned the
-interactive shell, so a consumed username or unauthenticated prompt cannot
-be mistaken for a successful login.
+The QEMU CLI acceptance uses explicit pre-login readiness gates rather
+than fixed startup sleeps. In the disposable guest image only, the runner sets
+`ARMV7_CLI_SMOKE_READY=1` for `00_pcid-spawner.service` and
+`getty@.service`. It waits for `ARMV7_GETTY_READY tty=2`, emitted after
+getty has opened the terminal/PTY and spawned the login child, and
+`ARMV7_USB_HID_READY`, emitted after `usbhidd` has configured the HID
+interface, opened the `inputd` producer and opened its interrupt-IN endpoint.
+Only then does it submit the username once. Ion's separate
+`ARMV7_CLI_AUTHENTICATED` marker remains the post-login assertion, and no
+shell command is sent until that marker is observed.
+
+The PCID Spawner's own readiness handshake is narrower: its daemon launcher
+waits for each PCI driver to call `daemon.ready()`, while XHCI announces
+readiness after registering its USB scheme and before its asynchronous device
+enumerator launches USB interface drivers. The HID marker therefore checks
+the downstream keyboard path rather than mistaking PCI/XHCI scheme
+registration for a ready keyboard.
 
 The CLI rootfs checker now validates the actual minimal-console startup graph:
 `30_console.target`, its debug and VT2 gettys, `00_base.target`, the PTY

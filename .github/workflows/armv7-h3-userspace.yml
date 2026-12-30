@@ -7,6 +7,7 @@ on:
       - armv7/relibc-clock-headers-20261230
       - armv7/cli-auth-home-persistence-20261230
       - armv7/libcxx-posix-feature-macros-20261230
+      - armv7/cli-input-readiness-20261230
   pull_request:
     branches:
       - main
