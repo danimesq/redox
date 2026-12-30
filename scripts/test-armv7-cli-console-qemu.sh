@@ -301,7 +301,9 @@ echo "PASS: ARMv7 VirtIO-GPU scanout captured before rootfs startup."
 wait_for_marker "init: switchroot to /usr /etc" 120
 
 # switchroot precedes rootfs unit startup. Wait for both the VT2 login child
-# and the fully configured USB HID input endpoint before sending the username.
+# and the configured USB HID input endpoint before sending the username. The
+# HID marker means the input path is prepared, not that a key was received;
+# the post-login Ion marker below proves the complete keyboard-to-shell path.
 wait_for_marker "ARMV7_GETTY_READY tty=2" 120
 wait_for_marker "ARMV7_USB_HID_READY" 120
 
