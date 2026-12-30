@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the effective POSIX feature macro in LLVM libc++'s chrono compile."""
+"""Verify Redox identity and POSIX feature macros in libc++ chrono."""
 
 from __future__ import annotations
 
@@ -9,12 +9,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-REQUIRED_FLAG = "-D_POSIX_C_SOURCE=200809L"
+REQUIRED_FLAGS = ("-D__redox__", "-D_POSIX_C_SOURCE=200809L")
 CHRONO_SUFFIX = "libcxx/src/chrono.cpp"
 
 
 def validate_compile_commands(document: Any) -> int:
-    """Require every libc++ chrono.cpp compile command to expose POSIX.1-2008."""
+    """Require Redox identity and POSIX.1-2008 on every chrono.cpp command."""
     if not isinstance(document, list):
         raise ValueError("compile_commands.json must contain a JSON array")
 
@@ -35,10 +35,11 @@ def validate_compile_commands(document: Any) -> int:
                 raise ValueError(f"{CHRONO_SUFFIX}: missing command/arguments")
             command = shlex.split(raw_command)
 
-        if REQUIRED_FLAG not in command:
+        missing = [flag for flag in REQUIRED_FLAGS if flag not in command]
+        if missing:
             raise ValueError(
                 f"{CHRONO_SUFFIX}: effective compiler command is missing "
-                f"{REQUIRED_FLAG}"
+                + ", ".join(missing)
             )
         matches.append(source)
 
@@ -64,7 +65,8 @@ def main() -> int:
 
     print(
         "ARMV7_LIBCXX_POSIX_COMPILE_PASS: "
-        f"{count} chrono.cpp compiler command(s) contain {REQUIRED_FLAG}"
+        f"{count} chrono.cpp compiler command(s) contain "
+        + " and ".join(REQUIRED_FLAGS)
     )
     return 0
 
