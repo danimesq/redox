@@ -308,9 +308,10 @@ than fixed startup sleeps. In the disposable guest image only, the runner sets
 getty has opened the terminal/PTY and spawned the login child, and
 `ARMV7_USB_HID_READY`, emitted after `usbhidd` has configured the HID
 interface, opened the `inputd` producer and opened its interrupt-IN endpoint.
-Only then does it submit the username once. Ion's separate
-`ARMV7_CLI_AUTHENTICATED` marker remains the post-login assertion, and no
-shell command is sent until that marker is observed.
+Only then does it submit the username once. The HID marker means that the
+input path is prepared, not that a key has already been received. Ion's
+separate `ARMV7_CLI_AUTHENTICATED` marker remains the post-login assertion,
+and no shell command is sent until that marker is observed.
 
 The PCID Spawner's own readiness handshake is narrower: its daemon launcher
 waits for each PCI driver to call `daemon.ready()`, while XHCI announces
@@ -364,20 +365,39 @@ a regression back to the transient `/tmp` location.
 
 ## 🌈 libc++ strict-C++23 POSIX clock visibility
 
-The integrated CI failure in LLVM libc++'s `chrono.cpp` was caused by
-feature-test macro visibility, not by missing clock implementations or wrong
-clock IDs. The source includes `<time.h>` while libc++ compiles in strict
-C++23 mode, which defines `__STRICT_ANSI__`. Relibc's `features.h`
-intentionally does not enable its default POSIX/XSI feature set in strict
-language mode unless the application explicitly requests a feature level.
-Consequently `CLOCK_REALTIME` and `CLOCK_MONOTONIC` were hidden in this
-translation unit even though the Redox public-header contract passed under
-`_GNU_SOURCE`.
+The integrated push and pull-request runs
+[52800686245](https://github.com/danimesq/redox/actions/runs/52800686245),
+[52800694891](https://github.com/danimesq/redox/actions/runs/52800694891),
+and the subsequent PR run
+[52831422911](https://github.com/danimesq/redox/actions/runs/52831422911)
+failed while compiling LLVM 21 libc++'s `chrono.cpp`: Relibc's
+`CLOCK_REALTIME` and `CLOCK_MONOTONIC` identifiers were not visible.
 
-The LLVM 21 runtime recipe now explicitly supplies
-`_POSIX_C_SOURCE=200809L` to both C and C++ compilation of libc++,
-libc++abi and libunwind. This requests the POSIX.1-2008 API surface without
-changing the Redox clock numeric ABI or globally weakening Relibc's strict
-feature-test behavior. The lightweight preflight checks both CMake flag
-entries; the integrated LLVM build remains the authoritative compile test
-for `chrono.cpp`.
+The latest failed compiler command **did contain**
+`-D_POSIX_C_SOURCE=200809L`. Therefore the earlier diagnosis that the
+POSIX macro was simply not propagated was incomplete and is superseded.
+
+The command used `--target=armv7-unknown-redox`, but LLVM 21's target
+triple handling does not define Relibc's platform-selection macro
+`__redox__` for that target. Relibc's `cbindgen.globdefs.toml` maps
+`target_os=redox` to `__redox__`; the generated public headers use this
+macro to select Redox-specific declarations. Without it, the C++ translation
+unit can receive the POSIX feature level while still not seeing the
+Redox-specific clock IDs.
+
+The ARMv7 recipe now supplies both flags through libc++'s supported
+`LIBCXX_ADDITIONAL_COMPILE_FLAGS` option:
+
+- `-D__redox__` selects the Redox declarations in Relibc's generated C headers.
+- `-D_POSIX_C_SOURCE=200809L` requests the POSIX.1-2008 API surface.
+
+The compile-database checker now requires both flags on the actual
+`libcxx/src/chrono.cpp` compiler invocation. Its fixtures separately reject
+commands missing either flag, as well as a compile database with no
+`chrono.cpp` entry. The preflight checks both recipe settings and tests.
+
+This is a targeted compiler-target identity correction, not a change to
+Relibc's clock IDs or a weakening of its global feature-test behavior.
+The integrated ARMv7 build remains the acceptance test; the issue is not
+considered resolved until `chrono.cpp` compiles and the remaining runtime
+stages succeed.

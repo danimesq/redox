@@ -49,12 +49,7 @@ COOKBOOK_CMAKE_FLAGS+=(
     -DLIBUNWIND_ENABLE_SHARED=ON
     -DCOMPILER_RT_INSTALL_PATH="/usr/lib/clang/21"
 
-# the shared options from llvm
-    # LLVM libc++'s chrono.cpp includes POSIX clock IDs while compiling in
-    # strict C++23 mode. Relibc intentionally hides POSIX declarations under
-    # __STRICT_ANSI__ unless the requested feature level is explicit.
-    -DCMAKE_C_FLAGS="-D_POSIX_C_SOURCE=200809L"
-    -DCMAKE_CXX_FLAGS="-D_POSIX_C_SOURCE=200809L --std=gnu++11"
+# Shared LLVM options.
     -DLLVM_DEFAULT_TARGET_TRIPLE="${TARGET}"
     -DLLVM_INCLUDE_DOCS=Off
     -DLLVM_INCLUDE_EXAMPLES=Off
@@ -67,7 +62,25 @@ COOKBOOK_SOURCE="$COOKBOOK_SOURCE/runtimes"
 COOKBOOK_CMAKE_FLAGS+=(
     -DCROSS_TOOLCHAIN_FLAGS_NATIVE="-DCMAKE_TOOLCHAIN_FILE=$(realpath native.cmake)"
 )
+
+# LLVM 21 does not define __redox__ for the armv7-unknown-redox triple.
+# Relibc's cbindgen headers use __redox__ to select Redox-specific APIs.
+# Pass it together with the POSIX feature level to libc++'s actual targets.
+if [ "${TARGET}" = "armv7-unknown-redox" ]; then
+    COOKBOOK_CMAKE_FLAGS+=(
+        -DLIBCXX_ADDITIONAL_COMPILE_FLAGS="-D__redox__;-D_POSIX_C_SOURCE=200809L"
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    )
+fi
+
 cookbook_cmake
+
+# Check the generated compiler invocation, not merely the recipe text. This
+# catches regressions where an outer CMake flag is lost by the LLVM sub-build.
+if [ "${TARGET}" = "armv7-unknown-redox" ]; then
+    python3 "${COOKBOOK_RECIPE}/check_armv7_libcxx_posix_flags.py" \
+        "${COOKBOOK_BUILD}/compile_commands.json"
+fi
 
 # The target must publish the pthread-backed libc++ configuration, not merely
 # pass pthread linker flags to libc++abi.
