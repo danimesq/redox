@@ -59,6 +59,9 @@ jobs:
           set -euo pipefail
           bash -n scripts/test-armv7-virtio-gpu-qemu.sh
           bash -n scripts/check-armv7-elf.sh
+          bash -n recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh
+          bash -n scripts/test-armv7-libcxx-prebuild-gate.sh
+          bash scripts/test-armv7-libcxx-prebuild-gate.sh
           python3 -m py_compile \
             scripts/check-armv7-elf.py \
             scripts/test-armv7-elf-contract.py \
@@ -66,10 +69,13 @@ jobs:
             scripts/check-armv7-cli-rootfs.py \
             scripts/test-armv7-unit-contracts.py \
             scripts/test-armv7-llvm-pt-arm-exidx.py \
-            recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+            recipes/dev/llvm-rt21/patch-armv7-elf-header.py \
+            recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py \
+            scripts/test-armv7-libcxx-posix-flags.py
           python3 scripts/test-armv7-elf-contract.py
           python3 scripts/test-armv7-unit-contracts.py
           python3 scripts/test-armv7-llvm-pt-arm-exidx.py
+          python3 scripts/test-armv7-libcxx-posix-flags.py
           python3 - <<'PY'
           from pathlib import Path
 

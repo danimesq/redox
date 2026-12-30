@@ -50,7 +50,9 @@ jobs:
               "-D__redox__",
               "-D_POSIX_C_SOURCE=200809L",
               "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
-              "check_armv7_libcxx_posix_flags.py",
+              "ninja-armv7-libcxx-checked.sh",
+              "ARMV7_LIBCXX_NINJA=",
+              "export COOKBOOK_NINJA",
           )
           for marker in required:
               if marker not in recipe:
@@ -63,6 +65,31 @@ jobs:
             recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py \
             scripts/test-armv7-libcxx-posix-flags.py
           python3 scripts/test-armv7-libcxx-posix-flags.py
+          bash -n recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh
+          bash -n scripts/test-armv7-libcxx-prebuild-gate.sh
+          bash scripts/test-armv7-libcxx-prebuild-gate.sh
+          python3 - <<'PY'
+          from pathlib import Path
+
+          recipe_lines = Path("recipes/dev/llvm-rt21/recipe.toml").read_text().splitlines()
+          gate_line = next(i for i, line in enumerate(recipe_lines)
+                           if line.strip() == 'COOKBOOK_NINJA="${COOKBOOK_RECIPE}/ninja-armv7-libcxx-checked.sh"')
+          build_line = next(i for i, line in enumerate(recipe_lines)
+                            if line.strip() == "cookbook_cmake")
+          if gate_line >= build_line:
+              raise SystemExit("libc++ Ninja guard is configured after cookbook_cmake")
+          wrapper = Path("recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh").read_text()
+          for required in (
+              "check_armv7_libcxx_posix_flags.py",
+              'if [[ "${1:-}" != "install" ]]',
+              'exec "${ARMV7_LIBCXX_NINJA}" "$@"',
+          ):
+              if required not in wrapper:
+                  raise SystemExit(f"missing pre-build Ninja gate behavior: {required}")
+          if "check_armv7_libcxx_posix_flags.py" in Path("recipes/dev/llvm-rt21/recipe.toml").read_text():
+              raise SystemExit("checker still runs after cookbook_cmake")
+          print("ARMV7_LIBCXX_PREBUILD_RECIPE_ORDER_PASS")
+          PY
 
       - name: Validate shell and Python source
         run: |
