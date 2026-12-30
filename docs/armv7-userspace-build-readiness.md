@@ -347,3 +347,24 @@ The runner preserves the six-field semicolon-delimited Redox
 `/etc/passwd` format, makes the isolated test-home directories writable
 for the test UID, and keeps the marker file readable. A preflight gate rejects
 a regression back to the transient `/tmp` location.
+
+
+## 🌈 libc++ strict-C++23 POSIX clock visibility
+
+The integrated CI failure in LLVM libc++'s `chrono.cpp` was caused by
+feature-test macro visibility, not by missing clock implementations or wrong
+clock IDs. The source includes `<time.h>` while libc++ compiles in strict
+C++23 mode, which defines `__STRICT_ANSI__`. Relibc's `features.h`
+intentionally does not enable its default POSIX/XSI feature set in strict
+language mode unless the application explicitly requests a feature level.
+Consequently `CLOCK_REALTIME` and `CLOCK_MONOTONIC` were hidden in this
+translation unit even though the Redox public-header contract passed under
+`_GNU_SOURCE`.
+
+The LLVM 21 runtime recipe now explicitly supplies
+`_POSIX_C_SOURCE=200809L` to both C and C++ compilation of libc++,
+libc++abi and libunwind. This requests the POSIX.1-2008 API surface without
+changing the Redox clock numeric ABI or globally weakening Relibc's strict
+feature-test behavior. The lightweight preflight checks both CMake flag
+entries; the integrated LLVM build remains the authoritative compile test
+for `chrono.cpp`.

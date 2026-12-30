@@ -6,11 +6,14 @@ on:
       - armv7/elf-runtime-cli-ci-contracts-20261229
       - armv7/relibc-clock-headers-20261230
       - armv7/cli-auth-home-persistence-20261230
+      - armv7/libcxx-posix-feature-macros-20261230
   pull_request:
     branches:
       - armv7/cli-graphics-orangepi-one-recipe-20261226
       - armv7/elf-runtime-cli-ci-contracts-20261229
       - armv7/relibc-clock-headers-20261230
+      - armv7/cli-auth-home-persistence-20261230
+      - armv7/libcxx-posix-feature-macros-20261230
     paths:
       - "scripts/**"
       - "recipes/dev/llvm-rt21/**"
@@ -34,6 +37,14 @@ jobs:
         run: |
           set -euo pipefail
           ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/armv7-h3-userspace.yml"); YAML.parse_file(".github/workflows/armv7-contracts-preflight.yml"); puts "ARMV7_WORKFLOW_YAML_PARSE_PASS"'
+
+      - name: Validate libc++ POSIX feature-test configuration
+        run: |
+          set -euo pipefail
+          recipe=recipes/dev/llvm-rt21/recipe.toml
+          grep -Fq -- '-DCMAKE_C_FLAGS="-D_POSIX_C_SOURCE=200809L"' "$recipe"
+          grep -Fq -- '-DCMAKE_CXX_FLAGS="-D_POSIX_C_SOURCE=200809L --std=gnu++11"' "$recipe"
+          echo "ARMV7_LIBCXX_POSIX_FEATURE_LEVEL_PASS"
 
       - name: Validate shell and Python source
         run: |

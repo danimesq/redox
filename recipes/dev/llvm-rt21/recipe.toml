@@ -50,7 +50,11 @@ COOKBOOK_CMAKE_FLAGS+=(
     -DCOMPILER_RT_INSTALL_PATH="/usr/lib/clang/21"
 
 # the shared options from llvm
-    -DCMAKE_CXX_FLAGS="--std=gnu++11"
+    # LLVM libc++'s chrono.cpp includes POSIX clock IDs while compiling in
+    # strict C++23 mode. Relibc intentionally hides POSIX declarations under
+    # __STRICT_ANSI__ unless the requested feature level is explicit.
+    -DCMAKE_C_FLAGS="-D_POSIX_C_SOURCE=200809L"
+    -DCMAKE_CXX_FLAGS="-D_POSIX_C_SOURCE=200809L --std=gnu++11"
     -DLLVM_DEFAULT_TARGET_TRIPLE="${TARGET}"
     -DLLVM_INCLUDE_DOCS=Off
     -DLLVM_INCLUDE_EXAMPLES=Off
