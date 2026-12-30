@@ -32,6 +32,7 @@ cat > "$work/build/compile_commands.json" <<'JSON'
 ]
 JSON
 
+# The guard must report success before the mock compiler driver is entered.
 output="$("$wrapper" -j2 2>&1)"
 printf '%s\n' "$output"
 gate_line="$(grep -n 'ARMV7_LIBCXX_TARGET_COMPILE_PASS' <<<"$output" | cut -d: -f1)"
@@ -39,6 +40,7 @@ ninja_line="$(grep -n 'MOCK_NINJA_INVOKED' <<<"$output" | cut -d: -f1)"
 [[ -n "$gate_line" && -n "$ninja_line" && "$gate_line" -lt "$ninja_line" ]]
 grep -Fxq -- '-j2' "$NINJA_CALL_LOG"
 
+# Missing Redox identity must stop the build before Ninja gets called.
 rm -f "$NINJA_CALL_LOG"
 cat > "$work/build/compile_commands.json" <<'JSON'
 [
