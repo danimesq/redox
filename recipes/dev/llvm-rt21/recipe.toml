@@ -72,14 +72,15 @@ if [ "${TARGET}" = "armv7-unknown-redox" ]; then
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     )
 
-    # cookbook_cmake builds immediately after configuring. Intercept its
-    # first Ninja call so a bad compile database fails before any C++ object
-    # is compiled. The install invocation deliberately bypasses the gate.
+    # LLVM builds runtimes as an ExternalProject. Pass the guard as the
+    # nested project's CMAKE_MAKE_PROGRAM, not COOKBOOK_NINJA: cookbook_cmake
+    # uses COOKBOOK_NINJA for the outer build, before runtimes are configured.
     export ARMV7_LIBCXX_RECIPE="${COOKBOOK_RECIPE}"
-    export ARMV7_LIBCXX_BUILD="${COOKBOOK_BUILD}"
     export ARMV7_LIBCXX_NINJA="${COOKBOOK_NINJA}"
-    COOKBOOK_NINJA="${COOKBOOK_RECIPE}/ninja-armv7-libcxx-checked.sh"
-    export COOKBOOK_NINJA
+    libcxx_ninja_wrapper="$(realpath "${COOKBOOK_RECIPE}/ninja-armv7-libcxx-checked.sh")"
+    COOKBOOK_CMAKE_FLAGS+=(
+        "-DCMAKE_MAKE_PROGRAM=${libcxx_ninja_wrapper}"
+    )
 fi
 
 cookbook_cmake

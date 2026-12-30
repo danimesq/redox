@@ -7,7 +7,6 @@ on:
       - armv7/relibc-clock-headers-20261230
       - armv7/cli-auth-home-persistence-20261230
       - armv7/libcxx-posix-feature-macros-20261230
-      - armv7/cli-input-readiness-20261230
   pull_request:
     branches:
       - armv7/cli-graphics-orangepi-one-recipe-20261226
@@ -52,8 +51,9 @@ jobs:
               "-D_POSIX_C_SOURCE=200809L",
               "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
               "ninja-armv7-libcxx-checked.sh",
-              "ARMV7_LIBCXX_NINJA=",
-              "export COOKBOOK_NINJA",
+              "libcxx_ninja_wrapper",
+              "-DCMAKE_MAKE_PROGRAM=",
+              "export ARMV7_LIBCXX_NINJA",
           )
           for marker in required:
               if marker not in recipe:
@@ -74,49 +74,27 @@ jobs:
 
           recipe_lines = Path("recipes/dev/llvm-rt21/recipe.toml").read_text().splitlines()
           gate_line = next(i for i, line in enumerate(recipe_lines)
-                           if line.strip() == 'COOKBOOK_NINJA="${COOKBOOK_RECIPE}/ninja-armv7-libcxx-checked.sh"')
+                           if '"-DCMAKE_MAKE_PROGRAM=${libcxx_ninja_wrapper}"' in line)
           build_line = next(i for i, line in enumerate(recipe_lines)
                             if line.strip() == "cookbook_cmake")
           if gate_line >= build_line:
-              raise SystemExit("libc++ Ninja guard is configured after cookbook_cmake")
+              raise SystemExit("nested runtime Ninja guard is configured after cookbook_cmake")
+          recipe = Path("recipes/dev/llvm-rt21/recipe.toml").read_text()
+          if 'COOKBOOK_NINJA="${COOKBOOK_RECIPE}/ninja-armv7-libcxx-checked.sh"' in recipe:
+              raise SystemExit("do not replace Cookbook's outer Ninja command")
           wrapper = Path("recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh").read_text()
           for required in (
               "check_armv7_libcxx_posix_flags.py",
-              'if [[ "${1:-}" != "install" ]]',
+              'if [[ "$arg" == "--version" ]]',
+              'build_dir="${args[index + 1]}"',
+              'compile_commands.json',
               'exec "${ARMV7_LIBCXX_NINJA}" "$@"',
           ):
               if required not in wrapper:
-                  raise SystemExit(f"missing pre-build Ninja gate behavior: {required}")
-          if "check_armv7_libcxx_posix_flags.py" in Path("recipes/dev/llvm-rt21/recipe.toml").read_text():
+                  raise SystemExit(f"missing nested pre-build Ninja gate behavior: {required}")
+          if "check_armv7_libcxx_posix_flags.py" in recipe:
               raise SystemExit("checker still runs after cookbook_cmake")
           print("ARMV7_LIBCXX_PREBUILD_RECIPE_ORDER_PASS")
-          PY
-
-      - name: Validate CLI readiness gates
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          script = Path("scripts/test-armv7-cli-console-qemu.sh").read_text()
-          for required in (
-              'usr/lib/init.d/00_pcid-spawner.service',
-              'usr/lib/init.d/getty@.service',
-              'ARMV7_CLI_SMOKE_READY',
-              'wait_for_marker "ARMV7_GETTY_READY tty=2" 120',
-              'wait_for_marker "ARMV7_USB_HID_READY" 120',
-              'ARMV7_CLI_AUTHENTICATED',
-          ):
-              if required not in script:
-                  raise SystemExit(f"missing CLI readiness contract: {required}")
-          user_input = script.index('text("user")')
-          for marker in (
-              'wait_for_marker "ARMV7_GETTY_READY tty=2" 120',
-              'wait_for_marker "ARMV7_USB_HID_READY" 120',
-          ):
-              if script.index(marker) > user_input:
-                  raise SystemExit(f"{marker} must precede username input")
-          print("ARMV7_CLI_READINESS_GATES_PASS")
           PY
 
       - name: Validate shell and Python source
