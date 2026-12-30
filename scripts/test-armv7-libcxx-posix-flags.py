@@ -68,7 +68,7 @@ def main():
         [{"file": "/build/libcxx/src/any.cpp", "command": GOOD_COMMAND}],
         "a compile database without chrono.cpp",
     )
-    print("ARMV7_LIBCXX_POSIX_CHECKER_TEST_PASS")
+    print("ARMV7_LIBCXX_TARGET_AND_POSIX_CHECKER_TEST_PASS")
 
 
 if __name__ == "__main__":
