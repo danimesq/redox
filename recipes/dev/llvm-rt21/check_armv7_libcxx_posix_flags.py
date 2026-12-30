@@ -60,11 +60,11 @@ def main() -> int:
         with path.open("r", encoding="utf-8") as stream:
             count = validate_compile_commands(json.load(stream))
     except (OSError, json.JSONDecodeError, ValueError) as error:
-        print(f"ARMV7_LIBCXX_POSIX_COMPILE_FAIL: {error}", file=sys.stderr)
+        print(f"ARMV7_LIBCXX_TARGET_COMPILE_FAIL: {error}", file=sys.stderr)
         return 1
 
     print(
-        "ARMV7_LIBCXX_POSIX_COMPILE_PASS: "
+        "ARMV7_LIBCXX_TARGET_COMPILE_PASS: "
         f"{count} chrono.cpp compiler command(s) contain "
         + " and ".join(REQUIRED_FLAGS)
     )
