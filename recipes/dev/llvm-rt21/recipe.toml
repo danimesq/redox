@@ -63,12 +63,12 @@ COOKBOOK_CMAKE_FLAGS+=(
     -DCROSS_TOOLCHAIN_FLAGS_NATIVE="-DCMAKE_TOOLCHAIN_FILE=$(realpath native.cmake)"
 )
 
-# LLVM 21 builds libc++ as a subdirectory of the standalone runtimes tree.
-# Its supported target-level flag variable is the reliable place to expose
-# Relibc's POSIX clock IDs while libc++ compiles in strict C++23 mode.
+# LLVM 21 does not define __redox__ for the armv7-unknown-redox triple.
+# Relibc's cbindgen headers use __redox__ to select Redox-specific APIs.
+# Pass it together with the POSIX feature level to libc++'s actual targets.
 if [ "${TARGET}" = "armv7-unknown-redox" ]; then
     COOKBOOK_CMAKE_FLAGS+=(
-        -DLIBCXX_ADDITIONAL_COMPILE_FLAGS=-D_POSIX_C_SOURCE=200809L
+        -DLIBCXX_ADDITIONAL_COMPILE_FLAGS="-D__redox__;-D_POSIX_C_SOURCE=200809L"
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
     )
 fi
