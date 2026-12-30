@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Unit tests for the ARMv7 libc++ effective compile-command checker."""
 
+import sys
+from pathlib import Path
+
+# The checker lives beside the LLVM runtime recipe, not in this test directory.
+sys.path.insert(
+    0,
+    str(Path(__file__).resolve().parents[1] / "recipes/dev/llvm-rt21"),
+)
 from check_armv7_libcxx_posix_flags import validate_compile_commands
 
 GOOD_COMMAND = (
