@@ -351,20 +351,34 @@ a regression back to the transient `/tmp` location.
 
 ## 🌈 libc++ strict-C++23 POSIX clock visibility
 
-The integrated CI failure in LLVM libc++'s `chrono.cpp` was caused by
-feature-test macro visibility, not by missing clock implementations or wrong
-clock IDs. The source includes `<time.h>` while libc++ compiles in strict
-C++23 mode, which defines `__STRICT_ANSI__`. Relibc's `features.h`
-intentionally does not enable its default POSIX/XSI feature set in strict
-language mode unless the application explicitly requests a feature level.
-Consequently `CLOCK_REALTIME` and `CLOCK_MONOTONIC` were hidden in this
-translation unit even though the Redox public-header contract passed under
-`_GNU_SOURCE`.
+The integrated ARMv7 runs
+[52800686245](https://github.com/danimesq/redox/actions/runs/52800686245)
+and
+[52800694891](https://github.com/danimesq/redox/actions/runs/52800694891)
+both failed while compiling LLVM 21 libc++'s `chrono.cpp`: Relibc's
+`CLOCK_REALTIME` and `CLOCK_MONOTONIC` identifiers were not visible to
+that C++23 translation unit. The generated Relibc ABI checks had passed, so
+the evidence pointed to feature-test macro propagation rather than missing
+clock implementations or an incorrect clock ABI.
 
-The LLVM 21 runtime recipe now explicitly supplies
-`_POSIX_C_SOURCE=200809L` to both C and C++ compilation of libc++,
-libc++abi and libunwind. This requests the POSIX.1-2008 API surface without
-changing the Redox clock numeric ABI or globally weakening Relibc's strict
-feature-test behavior. The lightweight preflight checks both CMake flag
-entries; the integrated LLVM build remains the authoritative compile test
-for `chrono.cpp`.
+The first attempted fix placed `_POSIX_C_SOURCE=200809L` in the outer
+`CMAKE_C_FLAGS` and `CMAKE_CXX_FLAGS`. The integrated logs showed those
+flags were not present in the actual `chrono.cpp` compiler invocation:
+LLVM's standalone runtimes build configures libc++ as a subproject, so the
+outer recipe's flag strings were not a sufficient contract.
+
+The corrected ARMv7 recipe uses libc++'s target-specific
+`LIBCXX_ADDITIONAL_COMPILE_FLAGS` cache option, which libc++ applies to its
+build targets. It also enables `CMAKE_EXPORT_COMPILE_COMMANDS` and runs
+`check_armv7_libcxx_posix_flags.py` against the generated
+`compile_commands.json`. The checker requires an actual
+`libcxx/src/chrono.cpp` command containing
+`-D_POSIX_C_SOURCE=200809L`; the preflight exercises both positive and
+negative fixtures, including a command missing the macro and a database
+without the expected source file.
+
+The preflight now validates the supported libc++ option and the checker,
+rather than accepting a grep match for a CMake flag that may never reach the
+compiler. This is a stronger regression gate, not proof that the integrated
+build has passed. The ARMv7 toolchain build must complete successfully before
+the POSIX clock visibility issue is considered resolved.
