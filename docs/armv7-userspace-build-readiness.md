@@ -183,14 +183,17 @@ is still pending.
 ## 🌈 Deterministic graphics test integration
 
 The ARMv7 Base recipe is pinned to
-`danimesq/base` revision `b4fb280da9680417598c2aa9cd4004602fd37ce9`
+`danimesq/base` revision `cfe977923b037d2d00ef59a5c4046d2e8b1712db`
 ([base PR #21](https://github.com/danimesq/base/pull/21), stacked on
 [base PR #20](https://github.com/danimesq/base/pull/20) and
 [base PR #15](https://github.com/danimesq/base/pull/15)).
 It carries the opt-in `drawbench --smoke` mode from PR #15, the test-only
 getty/USB-HID readiness markers from PR #20, and the bounded daemon readiness
-handshakes plus fail-closed HWD ACPI initialization from PR #21. This pin
-includes the getty TTY-identity compile fix. The smoke mode paints eight
+handshakes plus fail-closed HWD ACPI initialization from PR #21. The ACPI
+fallback now uses a dedicated typed error: only a missing `/scheme/kernel.acpi`
+scheme permits legacy fallback, while a missing `acpid` executable or any later
+initialization error remains fatal. This pin includes the getty TTY-identity
+compile fix. The smoke mode paints eight
 ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
 The standard Base image is unchanged unless `ARMV7_GFX_SMOKE=1` is passed.
 
