@@ -331,3 +331,19 @@ freestanding-target contract both pin
 `_Static_assert` checks for the two Redox clock IDs. The same lane's
 generated-header gate verifies the actual emitted `time.h` macros before
 building LLVM's runtime packages.
+
+
+## 🌈 QEMU CLI login marker home persistence
+
+The QEMU CLI runner places its Ion `initrc` authentication marker under
+`/opt/armv7-cli-home`, and writes the user's Redox passwd home as
+`file:/opt/armv7-cli-home`. This location is deliberate: the pinned Base
+snapshot runs `init.d/00_tmp` during startup, and that script executes
+`rm -rf /tmp` before recreating the temporary directory. A marker stored
+under the guest rootfs' `/tmp` would therefore disappear before login and
+could never prove authentication.
+
+The runner preserves the six-field semicolon-delimited Redox
+`/etc/passwd` format, makes the isolated test-home directories writable
+for the test UID, and keeps the marker file readable. A preflight gate rejects
+a regression back to the transient `/tmp` location.

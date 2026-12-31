@@ -5,10 +5,12 @@ on:
     branches:
       - armv7/elf-runtime-cli-ci-contracts-20261229
       - armv7/relibc-clock-headers-20261230
+      - armv7/cli-auth-home-persistence-20261230
   pull_request:
     branches:
       - armv7/cli-graphics-orangepi-one-recipe-20261226
       - armv7/elf-runtime-cli-ci-contracts-20261229
+      - armv7/relibc-clock-headers-20261230
     paths:
       - "scripts/**"
       - "recipes/dev/llvm-rt21/**"
