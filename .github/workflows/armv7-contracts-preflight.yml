@@ -95,6 +95,15 @@ jobs:
           if "check_armv7_libcxx_posix_flags.py" in recipe:
               raise SystemExit("checker still runs after cookbook_cmake")
           print("ARMV7_LIBCXX_PREBUILD_RECIPE_ORDER_PASS")
+          rust_recipe = Path("recipes/dev/rust/recipe.toml").read_text()
+          armv7_guard_start = rust_recipe.index('if [ "${COOKBOOK_CROSS_TARGET:-}" = "armv7-unknown-redox" ]; then')
+          armv7_guard_end = rust_recipe.index("\nfi", armv7_guard_start)
+          armv7_guard = rust_recipe[armv7_guard_start:armv7_guard_end]
+          if "export BOOTSTRAP_SKIP_TARGET_SANITY=1" not in armv7_guard:
+              raise SystemExit("Rust stage0 sanity bypass is not scoped to the ARMv7 target patch")
+          if "BOOTSTRAP_SKIP_TARGET_SANITY" in rust_recipe[:armv7_guard_start]:
+              raise SystemExit("Rust target sanity bypass leaks outside the ARMv7 branch")
+          print("ARMV7_RUST_STAGE0_TARGET_SANITY_SCOPE_PASS")
           PY
 
       - name: Validate shell and Python source
