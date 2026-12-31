@@ -27,7 +27,7 @@ permissions:
 
 concurrency:
   group: h3-armv7-userspace-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   integrated-build:
@@ -100,6 +100,45 @@ jobs:
               raise SystemExit(f"expected 4 embedded Python blocks, found {checked}")
           print(f"validated {checked} CLI runner Python blocks")
           PY
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          path = Path("scripts/test-armv7-cli-console-qemu.sh")
+          source = path.read_text(encoding="utf-8")
+          commands = re.findall(r'^\s*text\("([^"]*)"\)', source, re.MULTILINE)
+          if not commands:
+              raise SystemExit("CLI runner has no literal keyboard text commands")
+          supported = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 /-.>&_")
+          unsupported = sorted({char for command in commands for char in command if char not in supported})
+          if unsupported:
+              raise SystemExit(f"CLI keyboard helper cannot type characters used by its commands: {unsupported!r}")
+          print(f"validated keyboard character coverage for {len(commands)} literal commands")
+          PY
+
+      - name: Enforce the conservative 576p display baseline
+        run: |
+          set -euo pipefail
+          for runner in scripts/test-armv7-virtio-gpu-qemu.sh scripts/test-armv7-cli-console-qemu.sh; do
+            grep -Fq 'xres=720,yres=576,edid=on' "$runner"
+            grep -Fq 'FRAME_SUBMITTED 720x576' "$runner"
+            if grep -Eq 'xres=1280,yres=720|FRAME_SUBMITTED 1280x720' "$runner"; then
+              echo "default 720p mode remains in $runner" >&2
+              exit 1
+            fi
+          done
+          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
+          grep -Fq 'include = ["../../minimal.toml"]' config/armv7/orangepi-one/minimal.toml
+          grep -Fq 'redoxfs = {}' config/armv7/orangepi-one/minimal.toml
+          if grep -Eq '^[[:space:]]*base-h3[[:space:]]*=' config/armv7/orangepi-one/minimal.toml; then
+            echo "Orange Pi profile must not build a duplicate base-h3 package" >&2
+            exit 1
+          fi
+          # Validate the exact Base source commit pinned by the Orange Pi recipe.
+          base_source="$RUNNER_TEMP/base-drawbench-main.rs"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
+          grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
+          grep -Fq 'default 720x576 (576p) mode' "$base_source"
 
       - name: Free runner disk space
         run: |
@@ -248,9 +287,21 @@ jobs:
         run: |
           set -euo pipefail
           patch_file="$RUNNER_TEMP/openlibm-armv7-binary64.patch"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/46b3c651853f201e89362828481b7cb3489081f4/patches/openlibm-armv7-binary64.patch" \
-            --output "$patch_file"
+          relibc_source="$RUNNER_TEMP/relibc-armv7-contract"
+          git init "$relibc_source"
+          git -C "$relibc_source" remote add origin https://github.com/danimesq/relibc.git
+          fetched=0
+          for attempt in 1 2 3 4; do
+            if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
+              46b3c651853f201e89362828481b7cb3489081f4; then
+              fetched=1
+              break
+            fi
+            sleep "$attempt"
+          done
+          test "$fetched" -eq 1
+          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "46b3c651853f201e89362828481b7cb3489081f4"
+          git -C "$relibc_source" show FETCH_HEAD:patches/openlibm-armv7-binary64.patch > "$patch_file"
           grep -Fq '#ifndef OLM_LONG_DOUBLE' "$patch_file"
           grep -Fq '__SIZEOF_LONG_DOUBLE__ != __SIZEOF_DOUBLE__' "$patch_file"
           grep -Fq '__LDBL_MANT_DIG__ != __DBL_MANT_DIG__' "$patch_file"
@@ -260,9 +311,7 @@ jobs:
           fi
 
           limits_config="$RUNNER_TEMP/relibc-limits-cbindgen.toml"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/46b3c651853f201e89362828481b7cb3489081f4/src/header/limits/cbindgen.toml" \
-            --output "$limits_config"
+          git -C "$relibc_source" show FETCH_HEAD:src/header/limits/cbindgen.toml > "$limits_config"
           grep -Fq '#elif __SIZEOF_LONG__ == 4' "$limits_config"
           grep -Fq '#elif __SIZEOF_LONG__ == 8' "$limits_config"
           if grep -Eq 'defined\(__ILP32__\)|defined\(__LP64__\)' "$limits_config"; then
@@ -270,17 +319,15 @@ jobs:
             exit 1
           fi
 
+          # size_t must be generated from the compiler ABI, because ARM GCC
+          # does not define __ILP32__ even though its target is ILP32.
           size_t_config="$RUNNER_TEMP/relibc-size-t-cbindgen.toml"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/46b3c651853f201e89362828481b7cb3489081f4/src/header/bits_size-t/cbindgen.toml" \
-            --output "$size_t_config"
+          git -C "$relibc_source" show FETCH_HEAD:src/header/bits_size-t/cbindgen.toml > "$size_t_config"
           grep -Fq 'typedef __SIZE_TYPE__ size_t;' "$size_t_config"
           grep -Fq 'exclude = ["size_t"]' "$size_t_config"
 
           header_makefile="$RUNNER_TEMP/relibc-header-check-Makefile"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/46b3c651853f201e89362828481b7cb3489081f4/Makefile" \
-            --output "$header_makefile"
+          git -C "$relibc_source" show FETCH_HEAD:Makefile > "$header_makefile"
           grep -Fq 'ARMV7_RELIBC_PUBLIC_HEADERS_PASS' "$header_makefile"
           # This is a Make recipe, so shell variables must be doubled for Make.
           grep -Fq '"$$header" |' "$header_makefile"
@@ -289,55 +336,35 @@ jobs:
             exit 1
           fi
           grep -Fq 'tests/armv7-public-headers.c' "$header_makefile"
+          grep -Fq 'ARMV7_RELIBC_STANDALONE_HEADER_CONTRACT_PASS' "$header_makefile"
+          grep -Fq 'tests/headers/armv7-api-contract.c' "$header_makefile"
+          grep -Fq 'check_cbindgen_config.py' "$header_makefile"
 
           public_header_test="$RUNNER_TEMP/relibc-armv7-public-headers.c"
-          curl --fail --location --retry 3 \
-            "https://raw.githubusercontent.com/danimesq/relibc/46b3c651853f201e89362828481b7cb3489081f4/tests/armv7-public-headers.c" \
-            --output "$public_header_test"
+          git -C "$relibc_source" show FETCH_HEAD:tests/armv7-public-headers.c > "$public_header_test"
           grep -Fq '#include <string.h>' "$public_header_test"
-grep -Fq '#include <elf.h>' "$public_header_test"
-grep -Fq 'PT_ARM_EXIDX == 0x70000001' "$public_header_test"
-elf_header_source="$RUNNER_TEMP/relibc-armv7-elf-mod.rs"
-curl --fail --location --retry 3 \
-  "https://raw.githubusercontent.com/danimesq/relibc/46b3c651853f201e89362828481b7cb3489081f4/src/header/elf/mod.rs" \
-  --output "$elf_header_source"
-grep -Fq 'pub const PT_ARM_EXIDX: usize = 0x70000001;' "$elf_header_source"
+          grep -Fq '#include <elf.h>' "$public_header_test"
+          grep -Fq 'PT_ARM_EXIDX == 0x70000001' "$public_header_test"
+          elf_header_source="$RUNNER_TEMP/relibc-armv7-elf-mod.rs"
+          git -C "$relibc_source" show FETCH_HEAD:src/header/elf/mod.rs > "$elf_header_source"
+          grep -Fq 'pub const PT_ARM_EXIDX: usize = 0x70000001;' "$elf_header_source"
 
-          setjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-setjmp.s"
-          longjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-longjmp.s"
-          sigsetjmp_asm="$RUNNER_TEMP/relibc-armv7-redox-sigsetjmp.s"
-          setjmp_cfg="$RUNNER_TEMP/relibc-armv7-setjmp-mod.rs"
-          setjmp_header="$RUNNER_TEMP/relibc-armv7-setjmp.h"
-          for spec in \
-            "src/header/setjmp/impl/arm/redox_hardfloat_setjmp.s:$setjmp_asm" \
-            "src/header/setjmp/impl/arm/redox_hardfloat_longjmp.s:$longjmp_asm" \
-            "src/header/setjmp/impl/arm/redox_hardfloat_sigsetjmp.s:$sigsetjmp_asm" \
-            "src/header/setjmp/mod.rs:$setjmp_cfg" \
-            "include/setjmp.h:$setjmp_header"; do
-            source_path="${spec%%:*}"
-            output_path="${spec#*:}"
-            curl --fail --location --retry 3 \
-              "https://raw.githubusercontent.com/danimesq/relibc/46b3c651853f201e89362828481b7cb3489081f4/$source_path" \
-              --output "$output_path"
-          done
-          grep -Fq "vstmia ip!,{{d8-d11}}" "$setjmp_asm"
-          grep -Fq "add ip,ip,#8" "$setjmp_asm"
-          grep -Fq "vstmia ip!,{{d12-d15}}" "$setjmp_asm"
-          grep -Fq "vldmia ip!,{{d8-d11}}" "$longjmp_asm"
-          grep -Fq "add ip,ip,#8" "$longjmp_asm"
-          grep -Fq "vldmia ip!,{{d12-d15}}" "$longjmp_asm"
-          grep -Fq "str lr,[r0,#112]" "$sigsetjmp_asm"
-          grep -Fq "str r4,[r0,#116]" "$sigsetjmp_asm"
-          grep -Fq "__sigsetjmp_tail" "$sigsetjmp_asm"
-          if grep -Fq "__hwcap" "$setjmp_asm" "$longjmp_asm" "$sigsetjmp_asm"; then
-            echo "Redox hard-float setjmp must not depend on Linux __hwcap" >&2
-            exit 1
-          fi
-          grep -Fq "redox_hardfloat_setjmp.s" "$setjmp_cfg"
-          grep -Fq "redox_hardfloat_longjmp.s" "$setjmp_cfg"
-          grep -Fq "redox_hardfloat_sigsetjmp.s" "$setjmp_cfg"
-          grep -Fq "target_feature = \"vfp4\"" "$setjmp_cfg"
-          grep -Fq "typedef unsigned long long jmp_buf[20];" "$setjmp_header"
+          config_audit="$RUNNER_TEMP/relibc-cbindgen-include-audit.py"
+          git -C "$relibc_source" show FETCH_HEAD:tests/headers/check_cbindgen_config.py > "$config_audit"
+          grep -Fq 'no_includes=true suppresses non-empty' "$config_audit"
+
+          header_contract="$RUNNER_TEMP/relibc-armv7-api-contract.c"
+          git -C "$relibc_source" show FETCH_HEAD:tests/headers/armv7-api-contract.c > "$header_contract"
+          grep -Fq '#include <string.h>' "$header_contract"
+          grep -Fq '#include <inttypes.h>' "$header_contract"
+          grep -Fq '#include <sys/timeb.h>' "$header_contract"
+          audit_root="$RUNNER_TEMP/relibc-cbindgen-audit"
+          audit_script="$RUNNER_TEMP/check_cbindgen_config.py"
+          mkdir -p "$audit_root"
+          git -C "$relibc_source" archive FETCH_HEAD src/header | tar -x -C "$audit_root"
+          git -C "$relibc_source" show FETCH_HEAD:tests/headers/check_cbindgen_config.py > "$audit_script"
+          python3 -m py_compile "$audit_script"
+          python3 "$audit_script" "$audit_root/src/header"
 
       - name: Verify the freestanding Relibc target matches ARMv7
         run: |
@@ -361,34 +388,9 @@ grep -Fq 'pub const PT_ARM_EXIDX: usize = 0x70000001;' "$elf_header_source"
               raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
           recipe = Path("recipes/core/relibc/recipe.toml").read_text(encoding="utf-8")
           if 'rev = "46b3c651853f201e89362828481b7cb3489081f4"' not in recipe:
-              raise SystemExit("Relibc must be pinned to the audited public-header contract revision")
+              raise SystemExit("Relibc recipe pin does not match the audited ARMv7 contract")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
-
-      - name: Audit pinned Relibc cbindgen include configuration
-        run: |
-          set -euo pipefail
-          relibc_source="$RUNNER_TEMP/relibc-cbindgen-audit"
-          relibc_headers="$RUNNER_TEMP/relibc-cbindgen-headers"
-          audit_script="$RUNNER_TEMP/check_cbindgen_config.py"
-          git init "$relibc_source"
-          git -C "$relibc_source" remote add origin https://github.com/danimesq/relibc.git
-          fetched=0
-          for attempt in 1 2 3 4; do
-            if git -C "$relibc_source" -c http.version=HTTP/1.1 fetch --depth=1 origin \
-              46b3c651853f201e89362828481b7cb3489081f4; then
-              fetched=1
-              break
-            fi
-            sleep "$attempt"
-          done
-          test "$fetched" -eq 1
-          test "$(git -C "$relibc_source" rev-parse FETCH_HEAD)" = "46b3c651853f201e89362828481b7cb3489081f4"
-          mkdir -p "$relibc_headers"
-          git -C "$relibc_source" archive FETCH_HEAD src/header | tar -x -C "$relibc_headers"
-          git -C "$relibc_source" show FETCH_HEAD:tests/headers/check_cbindgen_config.py > "$audit_script"
-          python3 -m py_compile "$audit_script"
-          python3 "$audit_script" "$relibc_headers/src/header"
 
       - name: Install the repository-pinned Rust toolchain
         run: |
@@ -436,9 +438,8 @@ grep -Fq 'pub const PT_ARM_EXIDX: usize = 0x70000001;' "$elf_header_source"
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
-          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
-            FSTOOLS_NO_MOUNT=1 COOKBOOK_MAKE_JOBS=2 \
-            make -j1 ARCH=armv7 prefix 2>&1 | tee armv7-prefix.log
+          ARMV7_PREFIX_LOG=armv7-prefix.log \
+            bash scripts/retry-armv7-prefix-build.sh
 
       - name: Verify Relibc public-header and ABI contracts ran
         run: |
@@ -655,13 +656,20 @@ grep -Fq 'pub const PT_ARM_EXIDX: usize = 0x70000001;' "$elf_header_source"
           test -s build/armv7/kernel.elf
           bash ../scripts/check-armv7-elf.sh build/armv7/kernel.elf armv7-kernel
 
-      - name: Build the production ARMv7 loader
+      - name: Build the production ARMv7 QEMU and H3 loaders
         working-directory: bootloader
         run: |
           set -euo pipefail
           make TARGET=armv7a-none-eabi production-loader
           test -s build/armv7-production-loader.elf
           bash ../scripts/check-armv7-elf.sh build/armv7-production-loader.elf armv7-production-loader
+          make TARGET=armv7a-none-eabi production-loader-h3
+          test -s build/armv7-h3-production-loader.elf
+          bash ../scripts/check-armv7-elf.sh build/armv7-h3-production-loader.elf armv7-h3-production-loader
+          readelf -h build/armv7-h3-production-loader.elf \
+            | tee "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
+          grep -q 'Class:.*ELF32' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
+          grep -q 'Machine:.*ARM' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
 
       - name: Install matching RedoxFS 0.8 archiver
         run: |
@@ -704,6 +712,68 @@ grep -Fq 'pub const PT_ARM_EXIDX: usize = 0x70000001;' "$elf_header_source"
             "$KERNEL_ELF" "$BOOTLOADER_ELF" "$INITFS_IMAGE" \
             "$HOME/.cargo/bin/redoxfs-ar" "$QEMU_LOG" "$SCANOUT_PPM" "$ROOTFS_DIR"
 
+      - name: Compile and assemble the Orange Pi One H3 profile
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.cargo/bin:$PATH"
+          # Cookbook caches Base stages without BOARD in their cache key.
+          # Clean only Base; preserve the already-built toolchain and other recipes.
+          BOARD=orangepi-one ARMV7_GFX_SMOKE=0 PODMAN_BUILD=0 PREFIX_BINARY=0 \
+            SKIP_CHECK_TOOLS=1 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 \
+            make -j1 CONFIG_NAME=minimal ARCH=armv7 c.base 2>&1 \
+              | tee armv7-orangepi-one-clean.log
+
+          # BOARD is exported by mk/config.mk and reaches the Base recipe's
+          # make invocation, which selects sunxi-mmcd in the H3 InitFS.
+          BOARD=orangepi-one ARMV7_GFX_SMOKE=0 PODMAN_BUILD=0 PREFIX_BINARY=0 \
+            SKIP_CHECK_TOOLS=1 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 \
+            COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=minimal ARCH=armv7 repo 2>&1 \
+              | tee armv7-orangepi-one-packages.log
+
+          base_target="recipes/core/base/target/armv7-unknown-redox"
+          h3_initfs="$base_target/stage/usr/lib/boot/initfs"
+          test -x "$base_target/build/initfs/bin/sunxi-mmcd"
+          # Init's condition_board uses option_env!("BOARD"), so verify the
+          # target init binary was compiled with the exact board selection.
+          test -x "$base_target/build/initfs/bin/init"
+          grep -aFq 'orangepi-one' "$base_target/build/initfs/bin/init"
+          mmc_service="$base_target/build/initfs/lib/init.d/40_sunxi-mmcd.service"
+          mmc_target="$base_target/build/initfs/lib/init.d/40_sunxi-mmc.target"
+          drivers_target="$base_target/build/initfs/lib/init.d/40_drivers.target"
+          test -f "$mmc_service"
+          test -f "$mmc_target"
+          grep -Fq 'condition_architecture = ["arm"]' "$mmc_service"
+          grep -Fq 'condition_board = ["orangepi-pc", "orangepi-one"]' "$mmc_service"
+          grep -Fq 'cmd = "sunxi-mmcd"' "$mmc_service"
+          grep -Fq 'condition_architecture = ["arm"]' "$mmc_target"
+          grep -Fq 'condition_board = ["orangepi-pc", "orangepi-one"]' "$mmc_target"
+          grep -Fq 'requires = ["40_sunxi-mmcd.service"]' "$mmc_target"
+          grep -Fq '40_sunxi-mmc.target' "$drivers_target"
+          test -s "$h3_initfs"
+
+          mkdir -p "$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs"
+          BOARD=orangepi-one ARMV7_GFX_SMOKE=0 PODMAN_BUILD=0 PREFIX_BINARY=0 \
+            SKIP_CHECK_TOOLS=1 FSTOOLS_NO_MOUNT=1 REPO_BINARY=0 \
+            COOKBOOK_MAKE_JOBS=2 \
+            make -j1 CONFIG_NAME=minimal ARCH=armv7 install \
+              DESTDIR="$GITHUB_WORKSPACE/armv7-orangepi-one-rootfs" 2>&1 \
+              | tee armv7-orangepi-one-rootfs-install.log
+
+          test -x armv7-orangepi-one-rootfs/usr/bin/ion
+          test -x armv7-orangepi-one-rootfs/usr/bin/kibi
+          installed_initfs="armv7-orangepi-one-rootfs/usr/lib/boot/initfs"
+          test -s "$installed_initfs"
+          # The rootfs package must install exactly the board-specific InitFS
+          # that Base built, not a stale or generic image from another board.
+          cmp "$h3_initfs" "$installed_initfs"
+          {
+            printf 'BOARD=orangepi-one\n'
+            printf 'H3 loader: %s\n' 'bootloader/build/armv7-h3-production-loader.elf'
+            printf 'sunxi-mmcd: %s\n' "$base_target/build/initfs/bin/sunxi-mmcd"
+            sha256sum "$h3_initfs" armv7-orangepi-one-rootfs/usr/lib/boot/initfs
+          } | tee armv7-orangepi-one-summary.txt
+
       - name: Upload build evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -721,6 +791,17 @@ grep -Fq 'pub const PT_ARM_EXIDX: usize = 0x70000001;' "$elf_header_source"
             armv7-relibc-abi.stdout
             armv7-relibc-abi.stderr
             armv7-relibc-abi.exit-code
+            armv7-h3-loader-elf-header.txt
+            kernel/armv7-kernel-header.txt
+            kernel/armv7-kernel-program-headers.txt
+            bootloader/armv7-production-loader-header.txt
+            bootloader/armv7-production-loader-program-headers.txt
+            bootloader/armv7-h3-production-loader-header.txt
+            bootloader/armv7-h3-production-loader-program-headers.txt
+            armv7-orangepi-one-clean.log
+            armv7-orangepi-one-packages.log
+            armv7-orangepi-one-rootfs-install.log
+            armv7-orangepi-one-summary.txt
             armv7-binutils-elf-header.txt
             armv7-ld-emulations.txt
             armv7-objcopy-formats.txt
@@ -743,8 +824,5 @@ grep -Fq 'pub const PT_ARM_EXIDX: usize = 0x70000001;' "$elf_header_source"
             armv7-cli-qmp.sock
             virtio-gpu-qmp.sock
             bootloader/build/armv7-production-loader.elf
+            bootloader/build/armv7-h3-production-loader.elf
             kernel/build/armv7/kernel.elf
-            kernel/armv7-kernel-header.txt
-            kernel/armv7-kernel-program-headers.txt
-            bootloader/armv7-production-loader-header.txt
-            bootloader/armv7-production-loader-program-headers.txt

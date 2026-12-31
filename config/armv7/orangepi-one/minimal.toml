@@ -1,0 +1,20 @@
+# Orange Pi One / Allwinner H3 minimal userspace profile.
+#
+# The top-level build exports BOARD=orangepi-one. The shared Base recipe
+# consumes it and builds the H3 sunxi-mmcd driver into its InitFS. Do not add
+# a separate base-h3 package: it repeated the entire Base build and attempted
+# to publish a second /usr/lib/boot/initfs.
+#
+# The H3 SD layout reserves a 128 MiB raw RedoxFS partition. Keep the
+# filesystem image at or below that size; do not inherit Minimal's generic
+# 196 MiB filesystem size.
+
+include = ["../../minimal.toml"]
+
+[general]
+prompt = false
+filesystem_size = 128
+
+[packages]
+bootloader = "ignore"
+redoxfs = {}
