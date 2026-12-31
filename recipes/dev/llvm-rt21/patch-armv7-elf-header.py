@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Idempotently include Relibc's ELF constants for ARM EHABI libunwind."""
 from __future__ import annotations
-
 import sys
 from pathlib import Path
 

@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Build synthetic unit/rootfs fixtures and exercise both ARMv7 graph validators."""
+from __future__ import annotations
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def write(path: Path, data: str, executable: bool = False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(data, encoding="utf-8")
+    if executable:
+        path.chmod(0o755)
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="armv7-unit-contract-") as tmp:
+        root = Path(tmp)
+        initfs = root / "initfs-units"
+
+        units = {
+            "10_inputd.service": '[service]\ncmd = "inputd"\ntype = { scheme = "input" }\n',
+            "20_graphics.target": '[unit]\nrequires_weak = ["10_inputd.service"]\n',
+            "40_hwd.service": '[service]\ncmd = "hwd"\ntype = "notify"\n',
+            "40_pcid-spawner-initfs.service": '[service]\ncmd = "pcid-spawner"\nargs = ["--initfs", "--wait-for-storage"]\ntype = "oneshot"\n',
+            "40_drivers.target": '[unit]\nrequires_weak = ["40_hwd.service", "40_pcid-spawner-initfs.service"]\n',
+            "50_rootfs.service": '[unit]\nrequires = ["40_pcid-spawner-initfs.service"]\n[service]\ncmd = "redoxfs"\ntype = "oneshot"\n',
+            "50_armv7-gfx-smoke.service": '[unit]\nrequires_weak = ["40_pcid-spawner-initfs.service"]\n[service]\ncmd = "drawbench"\nargs = ["--smoke"]\ntype = "oneshot"\n',
+            "90_initfs.target": '[unit]\nrequires_weak = ["50_rootfs.service", "50_armv7-gfx-smoke.service"]\n',
+        }
+        for name, content in units.items():
+            write(initfs / name, content)
+
+        subprocess.run(
+            [sys.executable, str(ROOT / "scripts/check-armv7-initfs-order.py"), str(initfs)],
+            check=True,
+        )
+
+        cli = root / "cli-rootfs"
+        cli_units = {
+            "getty@.service": '[unit]\nrequires_weak = ["fbcond@$INSTANCE.service", "00_ptyd.service"]\n[service]\ncmd = "getty"\nargs = ["$INSTANCE"]\ntype = "oneshot_async"\n',
+            "fbcond@.service": '[service]\ncmd = "fbcond"\nargs = ["$INSTANCE"]\ntype = { scheme = "fbcon.$INSTANCE" }\n',
+            "00_ptyd.service": '[service]\ncmd = "ptyd"\ntype = "notify"\n',
+            "30_console.target": '[unit]\nrequires_weak = ["00_base.target", "30_getty_debug.service", "getty@2.service"]\n',
+            "30_getty_debug.service": '[unit]\nrequires_weak = ["00_ptyd.service"]\n[service]\ncmd = "getty"\nargs = ["/scheme/debug/no-preserve", "-J"]\ntype = "oneshot_async"\n',
+            "00_base.target": '[unit]\nrequires_weak = ["00_ptyd.service"]\n',
+        }
+        for name, content in cli_units.items():
+            write(cli / "usr/lib/init.d" / name, content)
+        write(cli / "usr/lib/init.d/30_console_switch", "requires_weak 30_console.target\ninputd -A 2\n")
+
+        for name in ("ion", "kibi", "ls", "login"):
+            write(cli / "usr/bin" / name, "#!/bin/sh\n", executable=True)
+        for name in ("xhcid", "usbhubd", "usbhidd"):
+            write(cli / "usr/lib/drivers" / name, "#!/bin/sh\n", executable=True)
+        write(cli / "usr/lib/pcid.d/xhcid.toml", '[[drivers]]\nclass = 0x0C\ninterface = 0x30\n')
+        write(cli / "usr/lib/xhcid.d/drivers.toml",
+              '[[drivers]]\ncommand = ["usbhubd"]\n[[drivers]]\ncommand = ["usbhidd"]\n')
+
+        initfs_cli_units = {
+            "10_inputd.service": '[service]\ncmd = "inputd"\ntype = { scheme = "input" }\n',
+            "20_graphics.target": '[unit]\nrequires_weak = ["10_inputd.service"]\n',
+            "40_hwd.service": '[service]\ncmd = "hwd"\ntype = "notify"\n',
+            "40_pcid-spawner-initfs.service": '[service]\ncmd = "pcid-spawner"\ntype = "oneshot"\n',
+            "40_drivers.target": '[unit]\nrequires_weak = ["40_hwd.service", "40_pcid-spawner-initfs.service"]\n',
+        }
+        for name, content in initfs_cli_units.items():
+            write(root / "cli-initfs-units" / name, content)
+
+        subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts/check-armv7-cli-rootfs.py"),
+                str(cli),
+                str(root / "cli-initfs-units"),
+            ],
+            check=True,
+        )
+    print("ARMV7_INITFS_AND_CLI_UNIT_FIXTURES_PASS")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,10 +1,14 @@
 name: H3 ARMv7 userspace integration
 
 on:
+  push:
+    branches:
+      - armv7/elf-runtime-cli-ci-contracts-20261229
   pull_request:
     branches:
       - main
       - armv7/userspace-build-preparation-20261224
+      - armv7/cli-graphics-orangepi-one-recipe-20261226
     paths:
       - ".cargo/**"
       - ".gitlab-ci.yml"
@@ -48,6 +52,17 @@ jobs:
           set -euo pipefail
           bash -n scripts/test-armv7-virtio-gpu-qemu.sh
           bash -n scripts/check-armv7-elf.sh
+          python3 -m py_compile \
+            scripts/check-armv7-elf.py \
+            scripts/test-armv7-elf-contract.py \
+            scripts/check-armv7-initfs-order.py \
+            scripts/check-armv7-cli-rootfs.py \
+            scripts/test-armv7-unit-contracts.py \
+            scripts/test-armv7-llvm-pt-arm-exidx.py \
+            recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+          python3 scripts/test-armv7-elf-contract.py
+          python3 scripts/test-armv7-unit-contracts.py
+          python3 scripts/test-armv7-llvm-pt-arm-exidx.py
           python3 - <<'PY'
           from pathlib import Path
 
@@ -96,8 +111,8 @@ jobs:
               compile("\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
               checked += 1
               index += 1
-          if checked != 4:
-              raise SystemExit(f"expected 4 embedded Python blocks, found {checked}")
+          if checked != 5:
+              raise SystemExit(f"expected 5 embedded Python blocks, found {checked}")
           print(f"validated {checked} CLI runner Python blocks")
           PY
           python3 - <<'PY'
@@ -128,6 +143,10 @@ jobs:
             fi
           done
           grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
+          if grep -Fq "d084ea2191c8e5c6ec54634772a37bd61d066494" docs/armv7-userspace-build-readiness.md; then
+            echo "Readiness documentation still describes the wrong Base snapshot" >&2
+            exit 1
+          fi
           grep -Fq 'include = ["../../minimal.toml"]' config/armv7/orangepi-one/minimal.toml
           grep -Fq 'redoxfs = {}' config/armv7/orangepi-one/minimal.toml
           if grep -Eq '^[[:space:]]*base-h3[[:space:]]*=' config/armv7/orangepi-one/minimal.toml; then
@@ -438,8 +457,9 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
-          ARMV7_PREFIX_LOG=armv7-prefix.log \
-            bash scripts/retry-armv7-prefix-build.sh
+          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
+            FSTOOLS_NO_MOUNT=1 COOKBOOK_MAKE_JOBS=2 \
+            ARMV7_PREFIX_LOG=armv7-prefix.log bash scripts/retry-armv7-prefix-build.sh
 
       - name: Verify Relibc public-header and ABI contracts ran
         run: |
@@ -510,6 +530,20 @@ jobs:
           readelf -A /tmp/abi-default-probe.o | tee armv7-elf-default-attributes.txt
           grep -q 'Tag_ABI_VFP_args: VFP registers' armv7-elf-default-attributes.txt
 
+          # Capture ARM ABI metadata from the central libraries in this sysroot.
+          : > armv7-core-library-attributes.txt
+          library_list="$RUNNER_TEMP/armv7-core-libraries.txt"
+          : > "$library_list"
+          for name in libc.a libm.a libgcc.a libstdc++.a; do
+            find "$sysroot" -type f -name "$name" -print >> "$library_list"
+          done
+          grep -q '/libc.a$' "$library_list"
+          grep -q '/libm.a$' "$library_list"
+          while IFS= read -r library; do
+            echo "===== $library =====" >> armv7-core-library-attributes.txt
+            readelf -A "$library" >> armv7-core-library-attributes.txt
+          done < "$library_list"
+
           "$sysroot/bin/rustc" --print cfg --target armv7-unknown-redox \
             | tee armv7-rust-cfg.txt
           grep -q 'target_arch="arm"' armv7-rust-cfg.txt
@@ -558,6 +592,8 @@ jobs:
           readelf -h "$orbital_bin" | tee orbital-elf-header.txt
           grep -q 'Class:.*ELF32' orbital-elf-header.txt
           grep -q 'Machine:.*ARM' orbital-elf-header.txt
+          bash scripts/check-armv7-elf.sh "$orbital_bin" armv7-orbital
+          grep -q 'Tag_ABI_VFP_args: VFP registers' armv7-orbital-attributes.txt
           printf 'Orbital ELF: %s\n' "$orbital_bin" > armv7-build-summary.txt
           printf 'Cross compiler: %s\n' "$(prefix/armv7-unknown-redox/sysroot/bin/armv7-unknown-redox-gcc -dumpmachine)" >> armv7-build-summary.txt
 
@@ -594,6 +630,13 @@ jobs:
             | tee -a armv7-virtio-gpu-summary.txt
           sha256sum "$initfs_image" | tee -a armv7-virtio-gpu-summary.txt
 
+      - name: Verify generated graphical InitFS dependency order
+        run: |
+          set -euo pipefail
+          base_target="recipes/core/base/target/armv7-unknown-redox"
+          python3 scripts/check-armv7-initfs-order.py \
+            "$base_target/build/initfs/lib/init.d"
+
       - name: Assemble the complete ARMv7 rootfs
         run: |
           set -euo pipefail
@@ -626,11 +669,19 @@ jobs:
           test ! -e armv7-cli-rootfs/usr/bin/launcher
           test ! -e armv7-cli-rootfs/usr/lib/init.d/50_orbital.service
 
+      - name: Verify CLI rootfs startup units and effective dependencies
+        run: |
+          set -euo pipefail
+          base_target="recipes/core/base/target/armv7-unknown-redox"
+          python3 scripts/check-armv7-cli-rootfs.py \
+            "$GITHUB_WORKSPACE/armv7-cli-rootfs" \
+            "$GITHUB_WORKSPACE/$base_target/build/initfs/lib/init.d"
+
       - name: Check out the production ARMv7 bootloader
         uses: actions/checkout@v4
         with:
           repository: danimesq/bootloader
-          ref: f4cceb3aa3f8f189e70169e9c830e4de66cc4127
+          ref: 05e74eb21b6677cc168a8f4741bafde0c0226da1
           path: bootloader
 
       - name: Check out the paired ARMv7 kernel
@@ -655,6 +706,7 @@ jobs:
                --emit link=build/armv7/kernel.elf
           test -s build/armv7/kernel.elf
           bash ../scripts/check-armv7-elf.sh build/armv7/kernel.elf armv7-kernel
+          grep -q 'Tag_CPU_arch' armv7-kernel-attributes.txt
 
       - name: Build the production ARMv7 QEMU and H3 loaders
         working-directory: bootloader
@@ -663,9 +715,11 @@ jobs:
           make TARGET=armv7a-none-eabi production-loader
           test -s build/armv7-production-loader.elf
           bash ../scripts/check-armv7-elf.sh build/armv7-production-loader.elf armv7-production-loader
+          grep -q 'Tag_CPU_arch' armv7-production-loader-attributes.txt
           make TARGET=armv7a-none-eabi production-loader-h3
           test -s build/armv7-h3-production-loader.elf
           bash ../scripts/check-armv7-elf.sh build/armv7-h3-production-loader.elf armv7-h3-production-loader
+          grep -q 'Tag_CPU_arch' armv7-h3-production-loader-attributes.txt
           readelf -h build/armv7-h3-production-loader.elf \
             | tee "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
           grep -q 'Class:.*ELF32' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
@@ -786,6 +840,9 @@ jobs:
             armv7-elf-header.txt
             armv7-elf-attributes.txt
             armv7-elf-default-attributes.txt
+            armv7-core-library-attributes.txt
+            armv7-orbital-attributes.txt
+            armv7-orbital-contract.json
             armv7-relibc-abi.txt
             armv7-relibc-abi.command
             armv7-relibc-abi.stdout
@@ -794,10 +851,16 @@ jobs:
             armv7-h3-loader-elf-header.txt
             kernel/armv7-kernel-header.txt
             kernel/armv7-kernel-program-headers.txt
+            kernel/armv7-kernel-attributes.txt
+            kernel/armv7-kernel-contract.json
             bootloader/armv7-production-loader-header.txt
             bootloader/armv7-production-loader-program-headers.txt
+            bootloader/armv7-production-loader-attributes.txt
+            bootloader/armv7-production-loader-contract.json
             bootloader/armv7-h3-production-loader-header.txt
             bootloader/armv7-h3-production-loader-program-headers.txt
+            bootloader/armv7-h3-production-loader-attributes.txt
+            bootloader/armv7-h3-production-loader-contract.json
             armv7-orangepi-one-clean.log
             armv7-orangepi-one-packages.log
             armv7-orangepi-one-rootfs-install.log

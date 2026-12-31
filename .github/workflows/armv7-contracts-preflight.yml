@@ -1,0 +1,62 @@
+name: ARMv7 incremental contract preflight
+
+on:
+  push:
+    branches:
+      - armv7/elf-runtime-cli-ci-contracts-20261229
+  pull_request:
+    branches:
+      - armv7/cli-graphics-orangepi-one-recipe-20261226
+    paths:
+      - "scripts/**"
+      - "recipes/dev/llvm-rt21/**"
+      - "recipes/dev/rust/**"
+      - ".github/workflows/**"
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: Validate ARMv7 contracts and test fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@v4
+
+      - name: Parse workflow YAML
+        run: |
+          set -euo pipefail
+          ruby -e 'require "yaml"; YAML.parse_file(".github/workflows/armv7-h3-userspace.yml"); YAML.parse_file(".github/workflows/armv7-contracts-preflight.yml"); puts "ARMV7_WORKFLOW_YAML_PARSE_PASS"'
+
+      - name: Validate shell and Python source
+        run: |
+          set -euo pipefail
+          bash -n scripts/test-armv7-virtio-gpu-qemu.sh
+          bash -n scripts/test-armv7-cli-console-qemu.sh
+          bash -n scripts/check-armv7-elf.sh
+          python3 -m py_compile \
+            scripts/check-armv7-elf.py \
+            scripts/test-armv7-elf-contract.py \
+            scripts/check-armv7-initfs-order.py \
+            scripts/check-armv7-cli-rootfs.py \
+            scripts/test-armv7-unit-contracts.py \
+            scripts/test-armv7-llvm-pt-arm-exidx.py \
+            recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+          python3 scripts/test-armv7-elf-contract.py
+          python3 scripts/test-armv7-unit-contracts.py
+          python3 scripts/test-armv7-llvm-pt-arm-exidx.py
+
+      - name: Validate ARMv7 libc++ POSIX and EHABI recipe contract
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/test-armv7-libcxx-posix-recipe.py recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+          python3 scripts/test-armv7-libcxx-posix-recipe.py
+      - name: Test Rust libc ARMv7 compatibility and Git fetch retry
+        run: |
+          set -euo pipefail
+          python3 -m py_compile recipes/dev/rust/patch-libc-redox-armv7.py scripts/test-armv7-rust-libc-ucontext.py
+          python3 scripts/test-armv7-rust-libc-ucontext.py
+          bash -n scripts/retry-armv7-prefix-build.sh scripts/test-retry-armv7-prefix-build.sh
+          bash scripts/test-retry-armv7-prefix-build.sh

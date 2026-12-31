@@ -183,7 +183,7 @@ is still pending.
 ## 🌈 Deterministic graphics test integration
 
 The ARMv7 Base recipe is pinned to
-`danimesq/base` revision `d084ea2191c8e5c6ec54634772a37bd61d066494`
+`danimesq/base` revision `7ab2c17812bbe4c19b014e8219da4afd1e577e30`
 (the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
 That revision includes an opt-in `drawbench --smoke` mode that paints eight
 ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
@@ -220,3 +220,94 @@ device model and real Orange Pi One acceptance.
    GPU acceleration or HDMI runtime is claimed by the current kernel IRQ work.
 
 No physical Orange Pi acceptance is claimed by these branches.
+
+
+## 🌈 CI red-run root causes and regression contracts
+
+The two red ARMv7 runs associated with the original PR stack both stopped in
+the LLVM 21 runtime build, not in GCC, the Relibc sysroot or the ABI checker:
+
+- `libunwind/src/AddressSpace.hpp` referenced `PT_ARM_EXIDX` in its ARM
+  EHABI path without including the ELF header that declares the constant.
+  The ARMv7 Redox recipe now applies a target-scoped, idempotent include of
+  Relibc's `<elf.h>`, and a fixture test checks that the patch is applied
+  exactly once.
+- libc++abi's generated `__config_site` did not advertise a thread API. The
+  recipe explicitly enables libc++ threads and its pthread API, and CI checks
+  both `_LIBCPP_HAS_THREADS` and `_LIBCPP_HAS_THREAD_API_PTHREAD` in the
+  generated configuration before the build can proceed.
+
+The pthread configuration is already present in the preceding PR stack, but
+must not be called resolved until the active workflow passes the sysroot build
+and its explicit generated-config marker.
+
+## 🌈 ELF and startup validation added to the downstream CI lane
+
+The production ELF checker now validates ELF32 little-endian ARM headers,
+program-header table bounds, every `PT_LOAD` file and memory interval,
+alignment, non-overlap, readable permissions, absence of W+X mappings and
+the entry point's membership in an executable segment. It also checks the
+kernel's first high-half load page at `0xF0001000` and the QEMU/H3 loader
+load intervals against their respective linker-script RAM windows.
+
+The paired loader/kernel translation contract is already documented in
+[the bootloader hand-off ABI](https://github.com/danimesq/bootloader/blob/armv7/preserve-elf-abi-attributes-20261229/docs/ARMV7-KERNEL-HANDOFF.md):
+the first kernel PT_LOAD begins at `0xF0001000`, not at the nominal
+`KERNEL_OFFSET=0xF0000000`, and the loader preserves the per-segment
+permissions while constructing LPAE mappings. Static CI checks are now
+intended to fail before QEMU if this relationship changes.
+
+CI also parses the generated InitFS and CLI-rootfs TOML units. It verifies
+that the PCI spawner is storage-ready before the graphical smoke, that the
+smoke oneshot precedes the rootfs transition, and that the CLI's
+inputd/fbcond/ptyd/getty dependencies are present in the installed profiles.
+The generic QEMU CLI test uses XHCI only; it is not physical Orange Pi One
+EHCI/OHCI acceptance. See the separate
+[H3 display/USB roadmap](https://github.com/danimesq/base/pull/19).
+
+## 🌈 Later hardening review
+
+The ARMv7 bring-up has also exposed linker warnings worth a dedicated audit:
+input objects without `.note.GNU-stack`, and components that pass linker
+options ignored by the selected linker or target. These warnings are not
+currently treated as ARMv7 build blockers because no related failure has been
+demonstrated. Track them for a separate cross-repository review of the
+affected input objects, linker versions, warning provenance, executable-stack
+policy and option support before changing flags or suppressing diagnostics.
+
+The H3 MMC scope is already documented in the pinned Base snapshot:
+`docs/armv7-h3-storage-bringup.md` and
+`docs/armv7-h3-sunxi-mmcd-initfs.md` record the PIO-only, read-only adapter,
+`EOPNOTSUPP` writes, deferred DMA/IDMA, weak driver-target relationship and
+the still-missing strong dependency for a persistent SD-backed rootfs. The
+loader currently stages RedoxFS in RAM. No duplicate MMC claim is introduced
+here.
+
+
+## 🌈 CLI login and startup-order regression checks
+
+The QEMU CLI acceptance no longer guesses at login timing or retries usernames
+with fixed sleeps. It relocates only the test account's home inside the
+temporary guest image, places an Ion `initrc` marker there, submits the
+username once, and waits for `ARMV7_CLI_AUTHENTICATED` before sending any
+shell command. The marker is emitted by Ion after login has spawned the
+interactive shell, so a consumed username or unauthenticated prompt cannot
+be mistaken for a successful login.
+
+The CLI rootfs checker now validates the actual minimal-console startup graph:
+`30_console.target`, its debug and VT2 gettys, `00_base.target`, the PTY
+daemon, fbcond, and the `30_console_switch` script that routes input to VT2.
+It also verifies the installed XHCI PCI matcher and the USB hub/HID interface
+driver table plus the corresponding executable drivers. These are the
+software prerequisites for the QEMU XHCI keyboard test; they do not claim
+physical Orange Pi One EHCI/OHCI support.
+
+The InitFS checker validates the generated unit TOML, not only source files.
+It checks that pcid-spawner is a synchronous oneshot with
+`--wait-for-storage`, the driver target includes HWD and PCI spawner, HWD
+signals readiness, the graphics target includes inputd, and the drawbench
+oneshot is queued before the rootfs transition. This ordering follows the
+pinned Base `UnitStore` post-order traversal and its reverse declaration
+order for weak dependencies. The synchronous oneshot requirement is
+intentional: the queue ordering would not by itself guarantee readiness for
+an asynchronous service.
