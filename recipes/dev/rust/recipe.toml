@@ -30,6 +30,8 @@ if [ "${COOKBOOK_CROSS_TARGET:-}" = "armv7-unknown-redox" ]; then
         echo "Rust source does not match the pinned ARMv7 target patch" >&2
         exit 1
     fi
+    # Stage0 predates the ARMv7 target patch; scope the sanity bypass to this target.
+    export BOOTSTRAP_SKIP_TARGET_SANITY=1
 fi
 
 if [ "${COOKBOOK_HOST_SYSROOT}" = "/usr" ] && [ -z "$COOKBOOK_HOSTED" ]; then
@@ -90,6 +92,11 @@ unset AR AS CC CXX LD LDFLAGS NM OBJCOPY OBJDUMP RANLIB READELF RUSTFLAGS CARGO_
 for cert in "/etc/ssl/certs/ca-certificates.crt" \
     "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem"
 do if [ -f "$cert" ]; then export SSL_CERT_FILE="$cert"; break; fi; done
+
+if [ "${COOKBOOK_CROSS_TARGET:-}" = "armv7-unknown-redox" ]; then
+    # Hide libc’s unsupported Redox ARM32 ucontext declarations before std builds libc.
+    python3 "${COOKBOOK_RECIPE}/patch-libc-redox-armv7.py" "${COOKBOOK_SOURCE}"
+fi
 
 python3 "${COOKBOOK_SOURCE}/x.py" install \
     --config config.toml \
