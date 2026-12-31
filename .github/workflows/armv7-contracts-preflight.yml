@@ -133,3 +133,8 @@ jobs:
           python3 scripts/test-armv7-elf-contract.py
           python3 scripts/test-armv7-unit-contracts.py
           python3 scripts/test-armv7-llvm-pt-arm-exidx.py
+      - name: Validate ARMv7 libc++ POSIX and EHABI recipe contract
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/test-armv7-libcxx-posix-recipe.py recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+          python3 scripts/test-armv7-libcxx-posix-recipe.py
