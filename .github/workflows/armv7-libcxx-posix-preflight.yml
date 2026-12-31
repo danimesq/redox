@@ -10,6 +10,10 @@ on:
     paths:
       - "recipes/dev/llvm-rt21/**"
       - "scripts/test-armv7-libcxx-posix-recipe.py"
+      - "recipes/dev/rust/**"
+      - "scripts/retry-armv7-prefix-build.sh"
+      - "scripts/test-retry-armv7-prefix-build.sh"
+      - "scripts/test-armv7-rust-libc-ucontext.py"
       - ".github/workflows/armv7-libcxx-posix-preflight.yml"
 
 permissions:
@@ -28,3 +32,11 @@ jobs:
           set -euo pipefail
           python3 -m py_compile scripts/test-armv7-libcxx-posix-recipe.py recipes/dev/llvm-rt21/patch-armv7-elf-header.py
           python3 scripts/test-armv7-libcxx-posix-recipe.py
+
+      - name: Test Rust libc ARMv7 compatibility and Git fetch retry
+        run: |
+          set -euo pipefail
+          python3 -m py_compile recipes/dev/rust/patch-libc-redox-armv7.py scripts/test-armv7-rust-libc-ucontext.py
+          python3 scripts/test-armv7-rust-libc-ucontext.py
+          bash -n scripts/retry-armv7-prefix-build.sh scripts/test-retry-armv7-prefix-build.sh
+          bash scripts/test-retry-armv7-prefix-build.sh

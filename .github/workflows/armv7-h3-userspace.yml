@@ -27,7 +27,7 @@ permissions:
 
 concurrency:
   group: h3-armv7-userspace-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   integrated-build:
@@ -438,9 +438,8 @@ jobs:
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
-          PODMAN_BUILD=0 PREFIX_BINARY=0 SKIP_CHECK_TOOLS=1 \
-            FSTOOLS_NO_MOUNT=1 COOKBOOK_MAKE_JOBS=2 \
-            make -j1 ARCH=armv7 prefix 2>&1 | tee armv7-prefix.log
+          ARMV7_PREFIX_LOG=armv7-prefix.log \
+            bash scripts/retry-armv7-prefix-build.sh
 
       - name: Verify Relibc public-header and ABI contracts ran
         run: |
