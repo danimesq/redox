@@ -5,17 +5,24 @@ set -euo pipefail
 : "${ARMV7_LIBCXX_RECIPE:?ARMV7_LIBCXX_RECIPE is unset}"
 : "${ARMV7_LIBCXX_NINJA:?ARMV7_LIBCXX_NINJA is unset}"
 
-# CMake asks the selected build tool for its version while configuring.
-# Delegate that probe unchanged, without requiring a build directory.
+# CMake probes Ninja's version before it has generated a build directory.
+# Ninja tool subcommands (for example -t recompact/restat) maintain metadata;
+# they do not compile runtime sources and must pass through unchanged.
 for arg in "$@"; do
-    if [[ "$arg" == "--version" ]]; then
-        exec "${ARMV7_LIBCXX_NINJA}" "$@"
-    fi
+    case "$arg" in
+        --version|--help|-h)
+            exec "${ARMV7_LIBCXX_NINJA}" "$@"
+            ;;
+        -t)
+            echo "ARMV7_LIBCXX_PREBUILD_GATE: bypassing Ninja tool command: $*" >&2
+            exec "${ARMV7_LIBCXX_NINJA}" "$@"
+            ;;
+    esac
 done
 
-# CMake's Ninja generator supplies "-C <binary-dir>" for ExternalProject
-# sub-builds. Resolve that directory rather than inspecting the outer LLVM
-# build's compile database, which does not yet contain runtime compile entries.
+# CMake uses isolated CMakeScratch/TryCompile projects to identify compilers
+# and determine ABI details. They intentionally have no compile_commands.json.
+# They are not the LLVM runtimes build and must not be subjected to its gate.
 build_dir="$PWD"
 args=("$@")
 for ((index = 0; index < ${#args[@]}; index++)); do
@@ -38,6 +45,14 @@ done
 if [[ "$build_dir" != /* ]]; then
     build_dir="$PWD/$build_dir"
 fi
+
+case "$build_dir" in
+    */CMakeFiles/CMakeScratch/*|*/CMakeFiles/CMakeTmp/*)
+        echo "ARMV7_LIBCXX_PREBUILD_GATE: bypassing CMake compiler probe: $build_dir" >&2
+        exec "${ARMV7_LIBCXX_NINJA}" "$@"
+        ;;
+esac
+
 if [[ ! -s "$build_dir/compile_commands.json" ]]; then
     echo "ARMV7_LIBCXX_PREBUILD_GATE: missing nested runtime compile database: $build_dir/compile_commands.json" >&2
     exit 1
