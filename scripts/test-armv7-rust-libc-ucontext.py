@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Test target-scoped hiding of the unsupported Redox ARM32 ucontext ABI."""
+from __future__ import annotations
+import importlib.util, json, os, tempfile
+from pathlib import Path
+
+PATCH = Path(__file__).resolve().parents[1] / "recipes/dev/rust/patch-libc-redox-armv7.py"
+SPEC = importlib.util.spec_from_file_location("armv7_libc_patch", PATCH)
+if SPEC is None or SPEC.loader is None:
+    raise SystemExit("could not import ARMv7 libc patch helper")
+MOD = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MOD)
+
+FIXTURE = """pub type ucontext_t = ucontext;
+pub type mcontext_t = mcontext;
+s! {
+    pub struct ucontext {
+        pub uc_link: *mut ucontext_t,
+        pub uc_mcontext: mcontext_t,
+    }
+}
+#[cfg(target_arch = "x86")]
+pub struct mcontext { _opaque: [c_uchar; 512] }
+"""
+
+
+def check_recipe() -> None:
+    source = (PATCH.parent / "recipe.toml").read_text(encoding="utf-8")
+    guard = 'if [ "${COOKBOOK_CROSS_TARGET:-}" = "armv7-unknown-redox" ]; then'
+    start = source.index(guard)
+    end = source.index('\nfi\n\nif [ "${COOKBOOK_HOST_SYSROOT}"', start)
+    if "export BOOTSTRAP_SKIP_TARGET_SANITY=1" not in source[start:end]:
+        raise SystemExit("Rust stage0 sanity bypass is not scoped to ARMv7")
+    call = 'python3 "${COOKBOOK_RECIPE}/patch-libc-redox-armv7.py"'
+    install = 'python3 "${COOKBOOK_SOURCE}/x.py" install'
+    if call not in source or source.index(call) >= source.index(install):
+        raise SystemExit("libc ucontext patch must run before Rust stage1-std")
+    print("ARMV7_REDOX_LIBC_RECIPE_INTEGRATION_PASS")
+
+
+def check_patch() -> None:
+    with tempfile.TemporaryDirectory(prefix="armv7-libc-ucontext-") as tmp:
+        path = Path(tmp) / "mod.rs"
+        path.write_text(FIXTURE, encoding="utf-8")
+        if not MOD.patch_module(path):
+            raise SystemExit("first patch application did not change fixture")
+        patched = path.read_text(encoding="utf-8")
+        expected = ("// Redox ARMv7 has no published POSIX ucontext/mcontext ABI. The kernel's\n"
+                    "// InterruptStack is an internal exception frame, not a ucontext_t layout.\n"
+                    '#[cfg(not(target_arch = "arm"))]\n')
+        if patched.count(expected) != 2:
+            raise SystemExit("both ucontext declarations must be ARM-gated")
+        if "pub type mcontext_t = mcontext;" not in patched:
+            raise SystemExit("existing non-ARM mcontext alias was unexpectedly changed")
+        if MOD.patch_module(path):
+            raise SystemExit("patch is not idempotent")
+        if path.read_text(encoding="utf-8") != patched:
+            raise SystemExit("second patch changed the fixture")
+    print("ARMV7_REDOX_LIBC_UCONTEXT_PATCH_PASS")
+
+
+def check_metadata_lookup() -> None:
+    with tempfile.TemporaryDirectory(prefix="armv7-libc-metadata-") as tmp:
+        root = Path(tmp)
+        manifest = root / "library/sysroot/Cargo.toml"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text("[package]\nname='fixture'\nversion='0.1.0'\n", encoding="utf-8")
+        crate = root / ".cargo/registry/src/cache/libc-0.2.192"
+        module = crate / "src/unix/redox/mod.rs"
+        module.parent.mkdir(parents=True)
+        module.write_text(FIXTURE, encoding="utf-8")
+        cargo, args_log = root / "fake-cargo", root / "args.json"
+        cargo.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, os, sys\n"
+            "json.dump(sys.argv[1:], open(os.environ['ARGS_LOG'], 'w'))\n"
+            "p={'name':'libc','version':'0.2.192','source':'registry+https://index',"
+            "'manifest_path':os.environ['LIBC_MANIFEST']}\n"
+            "print(json.dumps({'packages':[p], 'workspace_members':[], 'resolve':None}))\n",
+            encoding="utf-8")
+        cargo.chmod(0o755)
+        old = os.environ.get("CARGO")
+        try:
+            os.environ["CARGO"] = str(cargo)
+            os.environ["ARGS_LOG"] = str(args_log)
+            os.environ["LIBC_MANIFEST"] = str(crate / "Cargo.toml")
+            if MOD.locate_libc(root) != module:
+                raise SystemExit("Cargo metadata returned the wrong libc path")
+        finally:
+            if old is None:
+                os.environ.pop("CARGO", None)
+            else:
+                os.environ["CARGO"] = old
+            os.environ.pop("ARGS_LOG", None)
+            os.environ.pop("LIBC_MANIFEST", None)
+        args = json.loads(args_log.read_text(encoding="utf-8"))
+        for option in ("metadata", "--locked", "--filter-platform", "armv7-unknown-redox"):
+            if option not in args:
+                raise SystemExit(f"Cargo metadata invocation omitted {option}")
+    print("ARMV7_REDOX_LIBC_METADATA_LOOKUP_PASS")
+
+
+if __name__ == "__main__":
+    check_recipe()
+    check_patch()
+    check_metadata_lookup()
