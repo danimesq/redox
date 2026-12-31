@@ -63,6 +63,15 @@ COOKBOOK_SOURCE="$COOKBOOK_SOURCE/runtimes"
 COOKBOOK_CMAKE_FLAGS+=(
     -DCROSS_TOOLCHAIN_FLAGS_NATIVE="-DCMAKE_TOOLCHAIN_FILE=$(realpath native.cmake)"
 )
+# LLVM 21 does not infer the Redox OS identity or POSIX feature level from this target triple.
+# libc++ chrono.cpp needs CLOCK_REALTIME/CLOCK_MONOTONIC, and Relibc headers need __redox__.
+if [ "${TARGET}" = "armv7-unknown-redox" ]; then
+    COOKBOOK_CMAKE_FLAGS+=(
+        -DLIBCXX_ADDITIONAL_COMPILE_FLAGS="-D__redox__;-D_POSIX_C_SOURCE=200809L"
+        -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    )
+fi
+
 cookbook_cmake
 
 # The target must publish the pthread-backed libc++ configuration, not merely
