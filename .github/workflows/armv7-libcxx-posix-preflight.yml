@@ -1,0 +1,30 @@
+name: ARMv7 libc++ POSIX recipe preflight
+
+on:
+  push:
+    branches:
+      - armv7/cli-graphics-orangepi-one-recipe-20261226
+  pull_request:
+    branches:
+      - armv7/userspace-build-preparation-20261224
+    paths:
+      - "recipes/dev/llvm-rt21/**"
+      - "scripts/test-armv7-libcxx-posix-recipe.py"
+      - ".github/workflows/armv7-libcxx-posix-preflight.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  libcxx-posix:
+    name: Verify ARMv7 libc++ POSIX and EHABI recipe contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the PR branch
+        uses: actions/checkout@v4
+      - name: Validate ARMv7 libc++ compile flags and EHABI patch
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/test-armv7-libcxx-posix-recipe.py recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+          python3 scripts/test-armv7-libcxx-posix-recipe.py
