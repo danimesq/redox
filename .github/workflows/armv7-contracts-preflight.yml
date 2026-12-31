@@ -87,7 +87,11 @@ jobs:
           wrapper = Path("recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh").read_text()
           for required in (
               "check_armv7_libcxx_posix_flags.py",
-              'if [[ "$arg" == "--version" ]]',
+              '--version|--help|-h',
+              '        -t)',
+              '*/CMakeFiles/CMakeScratch/*',
+              'bypassing Ninja tool command',
+              'bypassing CMake compiler probe',
               'build_dir="${args[index + 1]}"',
               'compile_commands.json',
               'exec "${ARMV7_LIBCXX_NINJA}" "$@"',
