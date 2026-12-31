@@ -30,6 +30,11 @@ if [ "${COOKBOOK_CROSS_TARGET:-}" = "armv7-unknown-redox" ]; then
         echo "Rust source does not match the pinned ARMv7 target patch" >&2
         exit 1
     fi
+
+    # The stage0 rustc predates the built-in ARMv7 target added by the patch
+    # above. Skip only bootstrap's stage0 target/tool sanity for cross targets;
+    # host compiler/tool checks remain enabled by Rust bootstrap.
+    export BOOTSTRAP_SKIP_TARGET_SANITY=1
 fi
 
 if [ "${COOKBOOK_HOST_SYSROOT}" = "/usr" ] && [ -z "$COOKBOOK_HOSTED" ]; then
