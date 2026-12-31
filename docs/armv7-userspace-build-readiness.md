@@ -241,6 +241,18 @@ The pthread configuration is already present in the preceding PR stack, but
 must not be called resolved until the active workflow passes the sysroot build
 and its explicit generated-config marker.
 
+A later PR #7 run exposed a separate Relibc public-header defect in the same
+LLVM runtime stage: libc++'s `chrono.cpp` could not compile uses of
+`CLOCK_REALTIME` and `CLOCK_MONOTONIC`. The clock IDs existed in Relibc's
+Linux/Redox `#[path]` submodules, but the generated public `time.h` did not
+contain them. The follow-up [Relibc PR #7](https://github.com/danimesq/relibc/pull/7)
+moves the platform-specific declarations into the cbindgen root module, where
+the existing `target_os` mappings can emit guarded C constants. The ARMv7
+header contract now statically asserts the Redox values (1 and 4) and compiles
+calls to `clock_gettime` with both IDs. The Redox integration lane also checks
+the generated `time.h` directly before proceeding to the rest of the ABI
+checks. This is distinct from the two original CI failures above.
+
 ## 🌈 ELF and startup validation added to the downstream CI lane
 
 The production ELF checker now validates ELF32 little-endian ARM headers,
@@ -311,3 +323,11 @@ pinned Base `UnitStore` post-order traversal and its reverse declaration
 order for weak dependencies. The synchronous oneshot requirement is
 intentional: the queue ordering would not by itself guarantee readiness for
 an asynchronous service.
+
+The Redox #10 integration lane must pin the exact reviewed Relibc follow-up
+commit, not an intermediate commit from the same branch. Its recipe and
+freestanding-target contract both pin
+`d4f1f6502d6f8abe9d504b3a64beb9d9545946bb`, which includes the C
+`_Static_assert` checks for the two Redox clock IDs. The same lane's
+generated-header gate verifies the actual emitted `time.h` macros before
+building LLVM's runtime packages.

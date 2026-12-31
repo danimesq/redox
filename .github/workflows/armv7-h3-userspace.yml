@@ -4,11 +4,13 @@ on:
   push:
     branches:
       - armv7/elf-runtime-cli-ci-contracts-20261229
+      - armv7/relibc-clock-headers-20261230
   pull_request:
     branches:
       - main
       - armv7/userspace-build-preparation-20261224
       - armv7/cli-graphics-orangepi-one-recipe-20261226
+      - armv7/elf-runtime-cli-ci-contracts-20261229
     paths:
       - ".cargo/**"
       - ".gitlab-ci.yml"
@@ -406,7 +408,7 @@ jobs:
           if expected_stage not in text:
               raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
           recipe = Path("recipes/core/relibc/recipe.toml").read_text(encoding="utf-8")
-          if 'rev = "46b3c651853f201e89362828481b7cb3489081f4"' not in recipe:
+          if 'rev = "d4f1f6502d6f8abe9d504b3a64beb9d9545946bb"' not in recipe:
               raise SystemExit("Relibc recipe pin does not match the audited ARMv7 contract")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
@@ -464,6 +466,15 @@ jobs:
       - name: Verify Relibc public-header and ABI contracts ran
         run: |
           set -euo pipefail
+          relibc_time_header="$(find "$GITHUB_WORKSPACE/recipes/core/relibc/target/armv7-unknown-redox" \
+            -type f -path '*/include/time.h' -print -quit)"
+          test -n "$relibc_time_header"
+          grep -Eq '^[[:space:]]*#define[[:space:]]+CLOCK_REALTIME[[:space:]]+1([[:space:]]|$)' \
+            "$relibc_time_header"
+          grep -Eq '^[[:space:]]*#define[[:space:]]+CLOCK_MONOTONIC[[:space:]]+4([[:space:]]|$)' \
+            "$relibc_time_header"
+          cp "$relibc_time_header" armv7-relibc-time.h
+          echo "ARMV7_RELIBC_CLOCK_CONSTANTS_PASS: $relibc_time_header"
           grep -Fq "RELIBC_CBINDGEN_INCLUDE_CONFIGURATION_PASS" armv7-prefix.log
           grep -Fq "ARMV7_RELIBC_STANDALONE_HEADER_CONTRACT_PASS" armv7-prefix.log
           grep -Fq "ARMV7_RELIBC_PUBLIC_HEADERS_PASS" armv7-prefix.log
@@ -844,6 +855,7 @@ jobs:
             armv7-orbital-attributes.txt
             armv7-orbital-contract.json
             armv7-relibc-abi.txt
+            armv7-relibc-time.h
             armv7-relibc-abi.command
             armv7-relibc-abi.stdout
             armv7-relibc-abi.stderr

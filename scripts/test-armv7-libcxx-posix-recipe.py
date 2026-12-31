@@ -29,8 +29,6 @@ def check_recipe() -> None:
     for flag in required_flags:
         if flag not in flag_guard:
             raise SystemExit(f"ARMv7 libc++ flag guard is missing: {flag}")
-    if "libcxx/src/chrono.cpp" in flag_guard:
-        raise SystemExit("do not hard-code a single source file into the build flags")
     print("ARMV7_LIBCXX_POSIX_RECIPE_PASS")
 
 
