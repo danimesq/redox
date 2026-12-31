@@ -7,7 +7,8 @@ on:
       - armv7/relibc-clock-headers-20261230
       - armv7/cli-auth-home-persistence-20261230
       - armv7/libcxx-posix-feature-macros-20261230
-      - armv7/cli-input-readiness-20261230
+      - armv7/libcxx-prebuild-gate-staged-20261230
+      - armv7/cli-input-readiness-staged-20261230
   pull_request:
     branches:
       - main
@@ -125,8 +126,8 @@ jobs:
               compile("\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
               checked += 1
               index += 1
-          if checked != 6:
-              raise SystemExit(f"expected 6 embedded Python blocks, found {checked}")
+          if checked != 5:
+              raise SystemExit(f"expected 5 embedded Python blocks, found {checked}")
           print(f"validated {checked} CLI runner Python blocks")
           PY
           python3 - <<'PY'
@@ -162,7 +163,7 @@ jobs:
               exit 1
             fi
           done
-          grep -Fq 'rev = "b4fb280da9680417598c2aa9cd4004602fd37ce9"' recipes/core/base/recipe.toml
+          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
           if grep -Fq "d084ea2191c8e5c6ec54634772a37bd61d066494" docs/armv7-userspace-build-readiness.md; then
             echo "Readiness documentation still describes the wrong Base snapshot" >&2
             exit 1
@@ -175,7 +176,7 @@ jobs:
           fi
           # Validate the exact Base source commit pinned by the Orange Pi recipe.
           base_source="$RUNNER_TEMP/base-drawbench-main.rs"
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/b4fb280da9680417598c2aa9cd4004602fd37ce9/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
           grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
           grep -Fq 'default 720x576 (576p) mode' "$base_source"
 
