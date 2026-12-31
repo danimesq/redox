@@ -39,15 +39,19 @@ def patch_module(path: Path) -> bool:
 
 
 def locate_libc(source: Path) -> Path:
-    """Resolve exactly the locked libc crate selected for the ARMv7 sysroot."""
+    """Resolve exactly the locked libc crate selected for the Rust sysroot."""
     manifest = source / "library/sysroot/Cargo.toml"
     if not manifest.is_file():
         raise FileNotFoundError(f"missing Rust sysroot manifest: {manifest}")
     cargo = shlex.split(os.environ.get("CARGO", "cargo"))
+    # Do not pass --filter-platform here. Cargo implements that option by
+    # querying rustc --print=cfg for the requested target. Stage 0 predates
+    # armv7-unknown-redox and would fail before this source patch can run.
+    # Without the filter, cargo metadata includes packages from all target
+    # platforms; its resolve query falls back to the host target only.
     command = cargo + ["metadata", "--format-version", "1", "--locked",
-                       "--filter-platform", "armv7-unknown-redox",
                        "--manifest-path", str(manifest)]
-    print("ARMV7_REDOX_LIBC_METADATA: resolving locked target dependency")
+    print("ARMV7_REDOX_LIBC_METADATA: resolving locked sysroot dependencies across all target platforms")
     result = subprocess.run(command, cwd=source, check=True, stdout=subprocess.PIPE,
                             text=True, encoding="utf-8")
     metadata = json.loads(result.stdout)
