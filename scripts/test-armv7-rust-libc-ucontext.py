@@ -86,7 +86,10 @@ def check_metadata_lookup() -> None:
             "print(json.dumps({'packages':[p,decoy], 'workspace_members':[], 'resolve':None}))\n",
             encoding="utf-8")
         cargo.chmod(0o755)
-        old_env = {key: os.environ.get(key) for key in ("CARGO", "ARGS_LOG", "LIBC_MANIFEST", "DECOY_MANIFEST")}
+        old_env = {key: os.environ.get(key) for key in (
+            "CARGO", "ARGS_LOG", "LIBC_MANIFEST", "DECOY_MANIFEST",
+            "ARMV7_RUST_CARGO_TOOLCHAIN",
+        )}
         try:
             os.environ["CARGO"] = str(cargo)
             os.environ["ARGS_LOG"] = str(args_log)
@@ -101,9 +104,11 @@ def check_metadata_lookup() -> None:
                 else:
                     os.environ[key] = value
         args = json.loads(args_log.read_text(encoding="utf-8"))
-        for option in ("metadata", "--format-version", "1", "--locked", "--manifest-path"):
+        for option in ("+nightly-2026-05-24", "metadata", "--format-version", "1", "--locked", "--manifest-path"):
             if option not in args:
                 raise SystemExit(f"Cargo metadata invocation omitted {option}")
+        if args.index("+nightly-2026-05-24") > args.index("metadata"):
+            raise SystemExit("pinned nightly selector must precede the Cargo metadata subcommand")
         if "--filter-platform" in args or "armv7-unknown-redox" in args:
             raise SystemExit("metadata lookup must not ask Stage 0 to resolve the custom ARMv7 target")
         if "--no-deps" in args:
