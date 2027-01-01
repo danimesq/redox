@@ -109,7 +109,7 @@ python3 - "$ROOT_DIR/usr/lib/init.d/00_pcid-spawner.service" "$ROOT_DIR/usr/lib/
 import pathlib
 import sys
 
-for raw_path in sys.argv[1:]:
+for raw_path in sys.argv[1:3]:
     path = pathlib.Path(raw_path)
     if not path.is_file():
         raise SystemExit(f"missing init unit required for CLI readiness gating: {path}")

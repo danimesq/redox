@@ -152,6 +152,8 @@ jobs:
           grep -Fq 'wait_for_marker "ARMV7_GETTY_READY tty=2" 120' scripts/test-armv7-cli-console-qemu.sh
           grep -Fq 'wait_for_marker "ARMV7_USB_HID_READY device=" 120' scripts/test-armv7-cli-console-qemu.sh
           grep -Fq 'wait_for_marker "ARMV7_CLI_INPUT_ROUTE_READY vt=2" 120' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'for raw_path in sys.argv[1:3]:' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'route_path = pathlib.Path(sys.argv[3])' scripts/test-armv7-cli-console-qemu.sh
           if grep -Fq 'wait_for_marker "ARMV7_USB_HID_READY" 120' scripts/test-armv7-cli-console-qemu.sh; then
             echo "CLI runner must require a device-identified HID readiness marker" >&2
             exit 1

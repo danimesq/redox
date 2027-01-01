@@ -24,6 +24,8 @@ def check_cli_input_route_readiness() -> None:
     source = runner_path.read_text(encoding="utf-8")
     required = (
         '"$ROOT_DIR/usr/lib/init.d/30_console_switch"',
+        "for raw_path in sys.argv[1:3]:",
+        "route_path = pathlib.Path(sys.argv[3])",
         "inputd -A 2",
         "ARMV7_CLI_INPUT_ROUTE_READY vt=2",
         'wait_for_marker "ARMV7_CLI_INPUT_ROUTE_READY vt=2" 120',
