@@ -65,8 +65,8 @@ jobs:
           bash -n scripts/test-armv7-libcxx-prebuild-gate.sh
           bash scripts/test-armv7-libcxx-prebuild-gate.sh
           # The guest redoxfs mount utility and host image writer must use the same on-disk format.
-          grep -Fq 'rev = "473b4baeb041ebe14504f30693393b1cae52558c"' recipes/core/redoxfs/recipe.toml
-          grep -Fq 'cargo +stable install --git https://github.com/danimesq/redoxfs.git --tag 0.9.1 --locked' .github/workflows/armv7-h3-userspace.yml
+          grep -Fq 'rev = "92e189255d61b21b21b76ae9586bf4183663e30c"' recipes/core/redoxfs/recipe.toml
+          grep -Fq 'cargo +stable install --git https://github.com/danimesq/redoxfs.git --rev 92e189255d61b21b21b76ae9586bf4183663e30c --locked' .github/workflows/armv7-h3-userspace.yml
           python3 -m py_compile \
             scripts/check-armv7-elf.py \
             scripts/test-armv7-elf-contract.py \
@@ -761,13 +761,13 @@ jobs:
           grep -q 'Class:.*ELF32' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
           grep -q 'Machine:.*ARM' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
 
-      - name: Install matching RedoxFS 0.9.1 archiver from the pinned source
+      - name: Install RedoxFS archiver from the exact guest source revision
         run: |
           set -euo pipefail
           rustup toolchain install stable --profile minimal
           cargo +stable install --git https://github.com/danimesq/redoxfs.git \
-            --tag 0.9.1 --locked --no-default-features --features std,log \
-            --bin redoxfs-ar
+            --rev 92e189255d61b21b21b76ae9586bf4183663e30c --locked \
+            --no-default-features --features std,log --bin redoxfs-ar
 
       - name: Boot ARMv7 Redox with VirtIO-GPU and verify pixels
         env:
