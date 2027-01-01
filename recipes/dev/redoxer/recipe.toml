@@ -4,6 +4,7 @@ description = "Wrapper and command-line tool to quickly test and run Rust, C, an
 [source]
 git = "https://github.com/danimesq/redoxer.git"
 branch = "armv7-target-support-20261224"
+rev = "4eebe8b2f319ad039a2158b354607776a4881536"
 
 [build]
 template = "cargo"

@@ -71,6 +71,10 @@ jobs:
           grep -Fq 'rev = "0296a68c2336582ff602ce30f7e09323df94cf0f"' recipes/core/userutils/recipe.toml
           grep -Fq 'rev = "4eebe8b2f319ad039a2158b354607776a4881536"' recipes/dev/redoxer/recipe.toml
           grep -Fq 'source = "git+https://github.com/danimesq/redoxer.git?branch=armv7-target-support-20261224#4eebe8b2f319ad039a2158b354607776a4881536"' Cargo.lock
+          grep -Fq 'rev = "18a62a16329a59a4a12a542f4211eb1ecad83a91"' recipes/core/ion/recipe.toml
+          grep -Fq 'rev = "0296a68c2336582ff602ce30f7e09323df94cf0f"' recipes/core/userutils/recipe.toml
+          grep -Fq 'rev = "4eebe8b2f319ad039a2158b354607776a4881536"' recipes/dev/redoxer/recipe.toml
+          grep -Fq 'source = "git+https://github.com/danimesq/redoxer.git?branch=armv7-target-support-20261224#4eebe8b2f319ad039a2158b354607776a4881536"' Cargo.lock
           python3 -m py_compile \
             scripts/check-armv7-elf.py \
             scripts/test-armv7-elf-contract.py \
@@ -80,11 +84,14 @@ jobs:
             scripts/test-armv7-llvm-pt-arm-exidx.py \
             recipes/dev/llvm-rt21/patch-armv7-elf-header.py \
             recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py \
-            scripts/test-armv7-libcxx-posix-flags.py
+            scripts/test-armv7-libcxx-posix-flags.py \
+            recipes/dev/rust/patch-libc-redox-armv7.py \
+            scripts/test-armv7-rust-libc-ucontext.py
           python3 scripts/test-armv7-elf-contract.py
           python3 scripts/test-armv7-unit-contracts.py
           python3 scripts/test-armv7-llvm-pt-arm-exidx.py
           python3 scripts/test-armv7-libcxx-posix-flags.py
+          python3 scripts/test-armv7-rust-libc-ucontext.py
           python3 - <<'PY'
           from pathlib import Path
 

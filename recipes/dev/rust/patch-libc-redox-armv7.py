@@ -39,15 +39,25 @@ def patch_module(path: Path) -> bool:
 
 
 def locate_libc(source: Path) -> Path:
-    """Resolve exactly the locked libc crate selected for the ARMv7 sysroot."""
+    """Resolve exactly the locked libc crate selected for the Rust sysroot."""
     manifest = source / "library/sysroot/Cargo.toml"
     if not manifest.is_file():
         raise FileNotFoundError(f"missing Rust sysroot manifest: {manifest}")
     cargo = shlex.split(os.environ.get("CARGO", "cargo"))
-    command = cargo + ["metadata", "--format-version", "1", "--locked",
-                       "--filter-platform", "armv7-unknown-redox",
-                       "--manifest-path", str(manifest)]
-    print("ARMV7_REDOX_LIBC_METADATA: resolving locked target dependency")
+    cargo_toolchain = os.environ.get("ARMV7_RUST_CARGO_TOOLCHAIN", "nightly-2026-05-24")
+    # Force the pinned host Cargo. The build environment's RUSTUP_TOOLCHAIN can
+    # point at the incomplete ARM prefix, causing the rustup shim to fall back
+    # to stable Cargo, which rejects the sysroot's public-dependency feature.
+    # The integration workflow installs this exact nightly before the prefix build.
+    #
+    # Do not pass --filter-platform: Cargo implements that option by querying
+    # rustc --print=cfg for the requested target. Stage 0 predates
+    # armv7-unknown-redox and would fail before this source patch can run.
+    # Without the filter, metadata includes packages from all target platforms.
+    command = cargo + [f"+{cargo_toolchain}", "metadata", "--format-version", "1",
+                       "--locked", "--manifest-path", str(manifest)]
+    print(f"ARMV7_REDOX_LIBC_CARGO_TOOLCHAIN: {cargo_toolchain}")
+    print("ARMV7_REDOX_LIBC_METADATA: resolving locked sysroot dependencies across all target platforms")
     result = subprocess.run(command, cwd=source, check=True, stdout=subprocess.PIPE,
                             text=True, encoding="utf-8")
     metadata = json.loads(result.stdout)

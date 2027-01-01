@@ -3,6 +3,8 @@ description = "Official filesystem of the Redox project"
 
 [source]
 git = "https://github.com/danimesq/redoxfs.git"
+# Pin the guest and host image writer to the same source and Redox syscall/scheme API.
+rev = "92e189255d61b21b21b76ae9586bf4183663e30c"
 
 [build]
 template = "custom"
