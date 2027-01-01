@@ -3,6 +3,7 @@ description = "Official shell of the Redox project"
 
 [source]
 git = "https://github.com/redox-os/ion.git"
+rev = "18a62a16329a59a4a12a542f4211eb1ecad83a91"
 
 [build]
 template = "cargo"

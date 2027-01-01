@@ -67,6 +67,12 @@ jobs:
           # The guest redoxfs mount utility and host image writer must use the same on-disk format.
           grep -Fq 'rev = "92e189255d61b21b21b76ae9586bf4183663e30c"' recipes/core/redoxfs/recipe.toml
           grep -Fq 'cargo +stable install --git https://github.com/danimesq/redoxfs.git --rev 92e189255d61b21b21b76ae9586bf4183663e30c --locked' .github/workflows/armv7-h3-userspace.yml
+          # Pin the shell syntax used by the CLI readiness helper and the login binary used by the guest.
+          grep -Fq 'rev = "18a62a16329a59a4a12a542f4211eb1ecad83a91"' recipes/core/ion/recipe.toml
+          grep -Fq 'rev = "0296a68c2336582ff602ce30f7e09323df94cf0f"' recipes/core/userutils/recipe.toml
+          # Keep the redoxer recipe at the exact git revision already recorded in Cargo.lock.
+          grep -Fq 'rev = "4eebe8b2f319ad039a2158b354607776a4881536"' recipes/dev/redoxer/recipe.toml
+          grep -Fq 'source = "git+https://github.com/danimesq/redoxer.git?branch=armv7-target-support-20261224#4eebe8b2f319ad039a2158b354607776a4881536"' Cargo.lock
           python3 -m py_compile \
             scripts/check-armv7-elf.py \
             scripts/test-armv7-elf-contract.py \
