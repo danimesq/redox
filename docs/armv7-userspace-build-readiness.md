@@ -183,9 +183,17 @@ is still pending.
 ## 🌈 Deterministic graphics test integration
 
 The ARMv7 Base recipe is pinned to
-`danimesq/base` revision `7ab2c17812bbe4c19b014e8219da4afd1e577e30`
-(the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
-That revision includes an opt-in `drawbench --smoke` mode that paints eight
+`danimesq/base` revision `cfe977923b037d2d00ef59a5c4046d2e8b1712db`
+([base PR #21](https://github.com/danimesq/base/pull/21), stacked on
+[base PR #20](https://github.com/danimesq/base/pull/20) and
+[base PR #15](https://github.com/danimesq/base/pull/15)).
+It carries the opt-in `drawbench --smoke` mode from PR #15, the test-only
+getty/USB-HID readiness markers from PR #20, and the bounded daemon readiness
+handshakes plus fail-closed HWD ACPI initialization from PR #21. The ACPI
+fallback now uses a dedicated typed error: only a missing `/scheme/kernel.acpi`
+scheme permits legacy fallback, while a missing `acpid` executable or any later
+initialization error remains fatal. This pin includes the getty TTY-identity
+compile fix. The smoke mode paints eight
 ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
 The standard Base image is unchanged unless `ARMV7_GFX_SMOKE=1` is passed.
 
@@ -206,6 +214,33 @@ stale framebuffer cannot satisfy the compositor gate.
 This proves a generic VirtIO-GPU/KMS path if it passes. It does not emulate H3
 DE2, TCON, HDMI controller or PHY. Those still require a separate H3 QEMU
 device model and real Orange Pi One acceptance.
+
+## 🌈 Current stacked CI revision contract
+
+The downstream CLI acceptance branch is stacked on Redox PR #12 at
+`b5bdfe887e8b0f72aab96b4ba06499a9d8467f5f`. That toolchain branch pins
+`recipes/core/redoxfs` to commit
+`92e189255d61b21b21b76ae9586bf4183663e30c` (package version 0.9.1).
+The QEMU host-side `redoxfs-ar` is compiled from that exact same Git
+revision with `--locked`; its lockfile pins the Redox ring and buffer-pool
+dependencies. This keeps the guest mount utility and host image writer on
+the same filesystem code and on the Redox syscall/scheme API used by Base.
+
+The shell and login/build helpers are also pinned to audited source commits:
+Ion `18a62a16329a59a4a12a542f4211eb1ecad83a91`, Userutils
+`0296a68c2336582ff602ce30f7e09323df94cf0f`, and Redoxer
+`4eebe8b2f319ad039a2158b354607776a4881536`. The Redoxer recipe pin is
+checked against its Git revision in `Cargo.lock`. This preserves the Ion
+syntax used by the temporary VT2 helper, the `login` executable used by
+the CLI rootfs, and the ARMv7 target selection in the build wrapper.
+
+The CLI QEMU runner waits for switchroot, getty, device-identified USB HID,
+and the VT2 input-route marker before typing credentials. The disposable
+guest's Ion helper checks that `/scheme/fbcon.2` exists before requesting
+`inputd -A 2`; the authenticated Ion marker remains the end-to-end test.
+The GPU and CLI QEMU timeout defaults are 420 and 780 seconds respectively,
+and the workflow checks that the global budgets cover the sequential marker
+waits plus post-marker interaction time.
 ## 🌈 Remaining acceptance gates
 
 1. Complete and test the AArch32 signal save/restore trampoline.
@@ -298,13 +333,24 @@ here.
 
 ## 🌈 CLI login and startup-order regression checks
 
-The QEMU CLI acceptance no longer guesses at login timing or retries usernames
-with fixed sleeps. It relocates only the test account's home inside the
-temporary guest image, places an Ion `initrc` marker there, submits the
-username once, and waits for `ARMV7_CLI_AUTHENTICATED` before sending any
-shell command. The marker is emitted by Ion after login has spawned the
-interactive shell, so a consumed username or unauthenticated prompt cannot
-be mistaken for a successful login.
+The QEMU CLI acceptance uses explicit pre-login readiness gates rather
+than fixed startup sleeps. In the disposable guest image only, the runner sets
+`ARMV7_CLI_SMOKE_READY=1` for `00_pcid-spawner.service` and
+`getty@.service`. It waits for `ARMV7_GETTY_READY tty=2`, emitted after
+getty has opened the terminal/PTY and spawned the login child, and
+`ARMV7_USB_HID_READY`, emitted after `usbhidd` has configured the HID
+interface, opened the `inputd` producer and opened its interrupt-IN endpoint.
+Only then does it submit the username once. The HID marker means that the
+input path is prepared, not that a key has already been received. Ion's
+separate `ARMV7_CLI_AUTHENTICATED` marker remains the post-login assertion,
+and no shell command is sent until that marker is observed.
+
+The PCID Spawner's own readiness handshake is narrower: its daemon launcher
+waits for each PCI driver to call `daemon.ready()`, while XHCI announces
+readiness after registering its USB scheme and before its asynchronous device
+enumerator launches USB interface drivers. The HID marker therefore checks
+the downstream keyboard path rather than mistaking PCI/XHCI scheme
+registration for a ready keyboard.
 
 The CLI rootfs checker now validates the actual minimal-console startup graph:
 `30_console.target`, its debug and VT2 gettys, `00_base.target`, the PTY

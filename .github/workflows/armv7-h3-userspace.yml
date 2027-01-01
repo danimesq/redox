@@ -64,13 +64,15 @@ jobs:
           bash -n recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh
           bash -n scripts/test-armv7-libcxx-prebuild-gate.sh
           bash scripts/test-armv7-libcxx-prebuild-gate.sh
-          # The guest redoxfs mount utility and host image writer must use the same on-disk format.
+          # Build the host image writer from the exact source revision mounted by the guest.
           grep -Fq 'rev = "92e189255d61b21b21b76ae9586bf4183663e30c"' recipes/core/redoxfs/recipe.toml
           grep -Fq 'cargo +stable install --git https://github.com/danimesq/redoxfs.git --rev 92e189255d61b21b21b76ae9586bf4183663e30c --locked' .github/workflows/armv7-h3-userspace.yml
-          # Pin the shell syntax used by the CLI readiness helper and the login binary used by the guest.
           grep -Fq 'rev = "18a62a16329a59a4a12a542f4211eb1ecad83a91"' recipes/core/ion/recipe.toml
           grep -Fq 'rev = "0296a68c2336582ff602ce30f7e09323df94cf0f"' recipes/core/userutils/recipe.toml
-          # Keep the redoxer recipe at the exact git revision already recorded in Cargo.lock.
+          grep -Fq 'rev = "4eebe8b2f319ad039a2158b354607776a4881536"' recipes/dev/redoxer/recipe.toml
+          grep -Fq 'source = "git+https://github.com/danimesq/redoxer.git?branch=armv7-target-support-20261224#4eebe8b2f319ad039a2158b354607776a4881536"' Cargo.lock
+          grep -Fq 'rev = "18a62a16329a59a4a12a542f4211eb1ecad83a91"' recipes/core/ion/recipe.toml
+          grep -Fq 'rev = "0296a68c2336582ff602ce30f7e09323df94cf0f"' recipes/core/userutils/recipe.toml
           grep -Fq 'rev = "4eebe8b2f319ad039a2158b354607776a4881536"' recipes/dev/redoxer/recipe.toml
           grep -Fq 'source = "git+https://github.com/danimesq/redoxer.git?branch=armv7-target-support-20261224#4eebe8b2f319ad039a2158b354607776a4881536"' Cargo.lock
           python3 -m py_compile \
@@ -138,8 +140,8 @@ jobs:
               compile("\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
               checked += 1
               index += 1
-          if checked != 5:
-              raise SystemExit(f"expected 5 embedded Python blocks, found {checked}")
+          if checked != 6:
+              raise SystemExit(f"expected 6 embedded Python blocks, found {checked}")
           print(f"validated {checked} CLI runner Python blocks")
           PY
           python3 - <<'PY'
@@ -159,6 +161,19 @@ jobs:
           PY
           grep -Fq 'file:/opt/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh
           grep -Fq 'ARMV7_CLI_AUTHENTICATED' scripts/test-armv7-cli-console-qemu.sh
+          # Require the readiness markers that are emitted only after getty and
+          # the USB HID input path are prepared, not generic log substrings.
+          grep -Fq 'wait_for_marker "ARMV7_GETTY_READY tty=2" 120' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'wait_for_marker "ARMV7_USB_HID_READY device=" 120' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'wait_for_marker "ARMV7_CLI_INPUT_ROUTE_READY vt=2" 120' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'for raw_path in sys.argv[1:3]:' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'route_path = pathlib.Path(sys.argv[3])' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'helper_path.chmod(0o755)' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'test -e /scheme/fbcon.2 && inputd -A 2 &&' scripts/test-armv7-cli-console-qemu.sh
+          if grep -Fq 'wait_for_marker "ARMV7_USB_HID_READY" 120' scripts/test-armv7-cli-console-qemu.sh; then
+            echo "CLI runner must require a device-identified HID readiness marker" >&2
+            exit 1
+          fi
           if grep -Fq '/tmp/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh; then
             echo "CLI login marker home must survive Base's 00_tmp cleanup" >&2
             exit 1
@@ -175,8 +190,8 @@ jobs:
               exit 1
             fi
           done
-          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
-          if grep -Fq "d084ea2191c8e5c6ec54634772a37bd61d066494" docs/armv7-userspace-build-readiness.md; then
+          grep -Fq 'rev = "cfe977923b037d2d00ef59a5c4046d2e8b1712db"' recipes/core/base/recipe.toml
+          if grep -Fq "7ab2c17812bbe4c19b014e8219da4afd1e577e30" docs/armv7-userspace-build-readiness.md; then
             echo "Readiness documentation still describes the wrong Base snapshot" >&2
             exit 1
           fi
@@ -188,7 +203,7 @@ jobs:
           fi
           # Validate the exact Base source commit pinned by the Orange Pi recipe.
           base_source="$RUNNER_TEMP/base-drawbench-main.rs"
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/cfe977923b037d2d00ef59a5c4046d2e8b1712db/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
           grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
           grep -Fq 'default 720x576 (576p) mode' "$base_source"
 
