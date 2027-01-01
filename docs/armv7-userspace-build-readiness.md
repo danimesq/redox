@@ -218,13 +218,21 @@ device model and real Orange Pi One acceptance.
 ## 🌈 Current stacked CI revision contract
 
 The downstream CLI acceptance branch is stacked on Redox PR #12 at
-`fa8b0d51935e384a4ef755b3edc990afda8cf43c`. That toolchain branch pins
+`b5bdfe887e8b0f72aab96b4ba06499a9d8467f5f`. That toolchain branch pins
 `recipes/core/redoxfs` to commit
 `92e189255d61b21b21b76ae9586bf4183663e30c` (package version 0.9.1).
 The QEMU host-side `redoxfs-ar` is compiled from that exact same Git
 revision with `--locked`; its lockfile pins the Redox ring and buffer-pool
 dependencies. This keeps the guest mount utility and host image writer on
 the same filesystem code and on the Redox syscall/scheme API used by Base.
+
+The shell and login/build helpers are also pinned to audited source commits:
+Ion `18a62a16329a59a4a12a542f4211eb1ecad83a91`, Userutils
+`0296a68c2336582ff602ce30f7e09323df94cf0f`, and Redoxer
+`4eebe8b2f319ad039a2158b354607776a4881536`. The Redoxer recipe pin is
+checked against its Git revision in `Cargo.lock`. This preserves the Ion
+syntax used by the temporary VT2 helper, the `login` executable used by
+the CLI rootfs, and the ARMv7 target selection in the build wrapper.
 
 The CLI QEMU runner waits for switchroot, getty, device-identified USB HID,
 and the VT2 input-route marker before typing credentials. The disposable
