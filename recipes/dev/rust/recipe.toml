@@ -21,6 +21,11 @@ dev-dependencies = [
 ]
 
 script = """
+# Rust installs host tools plus ARMv7 and wasm target libraries. The generic
+# Cookbook post-script selects one GNU strip tool, so do not apply the host
+# strip to this mixed-target install tree.
+export COOKBOOK_NOSTRIP=1
+
 # Add the built-in Redox ARMv7 target only when this prefix is for H3.
 if [ "${COOKBOOK_CROSS_TARGET:-}" = "armv7-unknown-redox" ]; then
     ARMV7_TARGET_PATCH="${COOKBOOK_RECIPE}/patches/armv7-unknown-redox.patch"

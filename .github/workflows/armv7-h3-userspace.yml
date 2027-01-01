@@ -73,11 +73,14 @@ jobs:
             scripts/test-armv7-llvm-pt-arm-exidx.py \
             recipes/dev/llvm-rt21/patch-armv7-elf-header.py \
             recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py \
-            scripts/test-armv7-libcxx-posix-flags.py
+            scripts/test-armv7-libcxx-posix-flags.py \
+            recipes/dev/rust/patch-libc-redox-armv7.py \
+            scripts/test-armv7-rust-libc-ucontext.py
           python3 scripts/test-armv7-elf-contract.py
           python3 scripts/test-armv7-unit-contracts.py
           python3 scripts/test-armv7-llvm-pt-arm-exidx.py
           python3 scripts/test-armv7-libcxx-posix-flags.py
+          python3 scripts/test-armv7-rust-libc-ucontext.py
           python3 - <<'PY'
           from pathlib import Path
 

@@ -38,6 +38,17 @@ def check_recipe() -> None:
     install = 'python3 "${COOKBOOK_SOURCE}/x.py" install'
     if call not in source or source.index(call) >= source.index(install):
         raise SystemExit("libc ucontext patch must run before Rust stage1-std")
+
+    # The cross recipe builds multiple target standard libraries in one install
+    # tree; host GNU strip cannot process the ARMv7 and wasm artifacts.
+    rust_script = source.split('script = """', 1)[1].split('"""', 1)[0]
+    no_strip = "export COOKBOOK_NOSTRIP=1"
+    if no_strip not in rust_script or rust_script.index(no_strip) >= rust_script.index(install):
+        raise SystemExit("mixed-target Rust install must disable the host-only Cookbook strip pass")
+    cross_config = (PATCH.parent / "config-cross.toml").read_text(encoding="utf-8")
+    if 'target = ["TARGET", "COOKBOOK_TARGET", "wasm32-wasip1"]' not in cross_config:
+        raise SystemExit("Rust cross config no longer matches the mixed-target install contract")
+    print("ARMV7_REDOX_MIXED_TARGET_INSTALL_NOSTRIP_PASS")
     print("ARMV7_REDOX_LIBC_RECIPE_INTEGRATION_PASS")
 
 
