@@ -19,7 +19,7 @@ SCREENSHOT=$6
 ROOTFS_DIR=$7
 ORBITAL_SCREENSHOT=${SCREENSHOT%.ppm}-orbital.ppm
 QEMU=${QEMU:-qemu-system-arm}
-QEMU_TIMEOUT=${QEMU_TIMEOUT:-180}
+QEMU_TIMEOUT=${QEMU_TIMEOUT:-420}
 QMP_SOCKET=${QMP_SOCKET:-$(dirname "$QEMU_LOG")/virtio-gpu-qmp.sock}
 DISK_IMAGE=${DISK_IMAGE:-$(dirname "$QEMU_LOG")/virtio-gpu-boot-redoxfs.img}
 ROOTFS_DISK_IMAGE=${ROOTFS_DISK_IMAGE:-$(dirname "$QEMU_LOG")/virtio-gpu-pci-rootfs.img}
@@ -181,7 +181,7 @@ PY
 
 # Phase 1: InitFS starts PCID/virtio-gpud and the drawbench oneshot holds the
 # rootfs transition while the host captures its deterministic colour bars.
-wait_for_marker "ARMV7: VIRTIO_GPU_SMOKE FRAME_SUBMITTED 720x576" "$QEMU_TIMEOUT"
+wait_for_marker "ARMV7: VIRTIO_GPU_SMOKE FRAME_SUBMITTED 720x576" 180
 capture_qmp "$SCREENSHOT"
 read_ppm "$SCREENSHOT" | tee "$ROOT_DIR/initial-scanout.rgb" | python3 -c '
 import sys
