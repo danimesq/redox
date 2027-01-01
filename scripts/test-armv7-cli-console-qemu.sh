@@ -23,7 +23,7 @@ SCANOUT_PPM=$6
 ROOTFS_DIR=$7
 
 QEMU=${QEMU:-qemu-system-arm}
-QEMU_TIMEOUT=${QEMU_TIMEOUT:-300}
+QEMU_TIMEOUT=${QEMU_TIMEOUT:-780}
 QMP_SOCKET=${QMP_SOCKET:-$(dirname "$QEMU_LOG")/armv7-cli-qmp.sock}
 BOOT_DISK=${BOOT_DISK:-$(dirname "$QEMU_LOG")/armv7-cli-boot.img}
 ROOT_DISK=${ROOT_DISK:-$(dirname "$QEMU_LOG")/armv7-cli-root.img}
@@ -101,6 +101,54 @@ for index, line in enumerate(lines):
 if not found:
     raise SystemExit("configured test account 'user' is missing from /etc/passwd")
 path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+
+# Enable readiness markers only in this disposable guest image. The PCI
+# spawner's environment is inherited by xhcid and its USB HID subdrivers.
+python3 - "$ROOT_DIR/usr/lib/init.d/00_pcid-spawner.service" "$ROOT_DIR/usr/lib/init.d/getty@.service" "$ROOT_DIR/usr/lib/init.d/30_console_switch" <<'PY'
+import pathlib
+import sys
+
+for raw_path in sys.argv[1:3]:
+    path = pathlib.Path(raw_path)
+    if not path.is_file():
+        raise SystemExit(f"missing init unit required for CLI readiness gating: {path}")
+    content = path.read_text(encoding="utf-8")
+    if "ARMV7_CLI_SMOKE_READY" in content:
+        raise SystemExit(f"CLI readiness environment already exists in {path}")
+    section = "[service]\n"
+    if content.count(section) != 1:
+        raise SystemExit(f"expected exactly one [service] section in {path}")
+    content = content.replace(
+        section,
+        section + 'envs = { ARMV7_CLI_SMOKE_READY = "1" }\n',
+        1,
+    )
+    path.write_text(content, encoding="utf-8")
+
+# Init's legacy script parser launches one process per line. Keep the
+# compound fbcond/inputd readiness check in a real Ion helper instead.
+route_path = pathlib.Path(sys.argv[3])
+if not route_path.is_file():
+    raise SystemExit(f"missing CLI console-switch script: {route_path}")
+route_content = route_path.read_text(encoding="utf-8")
+route_command = "inputd -A 2"
+route_marker = "ARMV7_CLI_INPUT_ROUTE_READY vt=2"
+if route_marker in route_content:
+    raise SystemExit(f"CLI input-route marker already exists in {route_path}")
+if route_content.count(route_command) != 1:
+    raise SystemExit(f"expected exactly one {route_command!r} in {route_path}")
+helper_path = route_path.parents[2] / "bin" / "armv7-cli-input-route"
+helper_source = (
+    "#!/usr/bin/ion\n"
+    "test -e /scheme/fbcon.2 && inputd -A 2 && "
+    "echo ARMV7_CLI_INPUT_ROUTE_READY vt=2 > /scheme/debug/no-preserve\n"
+)
+helper_path.parent.mkdir(parents=True, exist_ok=True)
+helper_path.write_text(helper_source, encoding="utf-8")
+helper_path.chmod(0o755)
+route_content = route_content.replace(route_command, "/usr/bin/armv7-cli-input-route", 1)
+route_path.write_text(route_content, encoding="utf-8")
 PY
 mkdir -p "$ROOT_DIR/opt/armv7-cli-home/.config/ion"
 mkdir -p "$ROOT_DIR/opt/armv7-cli-home/.local/share/ion"
@@ -274,6 +322,12 @@ echo "PASS: ARMv7 VirtIO-GPU scanout captured before rootfs startup."
 # and Init has switched its unit/configuration view to the mounted filesystem.
 # This is a real boot milestone, not a guessed delay.
 wait_for_marker "init: switchroot to /usr /etc" 120
+
+# switchroot precedes rootfs unit startup. Wait for the login child, the USB
+# HID endpoint and the explicit VT2 input route before sending any keys.
+wait_for_marker "ARMV7_GETTY_READY tty=2" 120
+wait_for_marker "ARMV7_USB_HID_READY device=" 120
+wait_for_marker "ARMV7_CLI_INPUT_ROUTE_READY vt=2" 120
 
 # Type through the emulated USB keyboard. Writing command output to the
 # existing debug scheme creates serial markers that CI can assert without OCR.

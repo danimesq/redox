@@ -49,8 +49,7 @@ COOKBOOK_CMAKE_FLAGS+=(
     -DLIBUNWIND_ENABLE_SHARED=ON
     -DCOMPILER_RT_INSTALL_PATH="/usr/lib/clang/21"
 
-# the shared options from llvm
-    -DCMAKE_CXX_FLAGS="--std=gnu++11"
+# Shared LLVM options.
     -DLLVM_DEFAULT_TARGET_TRIPLE="${TARGET}"
     -DLLVM_INCLUDE_DOCS=Off
     -DLLVM_INCLUDE_EXAMPLES=Off
@@ -63,12 +62,24 @@ COOKBOOK_SOURCE="$COOKBOOK_SOURCE/runtimes"
 COOKBOOK_CMAKE_FLAGS+=(
     -DCROSS_TOOLCHAIN_FLAGS_NATIVE="-DCMAKE_TOOLCHAIN_FILE=$(realpath native.cmake)"
 )
-# LLVM 21 does not infer the Redox OS identity or POSIX feature level from this target triple.
-# libc++ chrono.cpp needs CLOCK_REALTIME/CLOCK_MONOTONIC, and Relibc headers need __redox__.
+
+# LLVM 21 does not define __redox__ for the armv7-unknown-redox triple.
+# Relibc's cbindgen headers use __redox__ to select Redox-specific APIs.
+# Pass it together with the POSIX feature level to libc++'s actual targets.
 if [ "${TARGET}" = "armv7-unknown-redox" ]; then
     COOKBOOK_CMAKE_FLAGS+=(
         -DLIBCXX_ADDITIONAL_COMPILE_FLAGS="-D__redox__;-D_POSIX_C_SOURCE=200809L"
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+    )
+
+    # LLVM builds runtimes as an ExternalProject. Pass the guard as the
+    # nested project's CMAKE_MAKE_PROGRAM, not COOKBOOK_NINJA: cookbook_cmake
+    # uses COOKBOOK_NINJA for the outer build, before runtimes are configured.
+    export ARMV7_LIBCXX_RECIPE="${COOKBOOK_RECIPE}"
+    export ARMV7_LIBCXX_NINJA="${COOKBOOK_NINJA}"
+    libcxx_ninja_wrapper="$(realpath "${COOKBOOK_RECIPE}/ninja-armv7-libcxx-checked.sh")"
+    COOKBOOK_CMAKE_FLAGS+=(
+        "-DCMAKE_MAKE_PROGRAM=${libcxx_ninja_wrapper}"
     )
 fi
 

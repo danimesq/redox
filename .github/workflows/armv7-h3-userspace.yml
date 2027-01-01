@@ -6,6 +6,9 @@ on:
       - armv7/elf-runtime-cli-ci-contracts-20261229
       - armv7/relibc-clock-headers-20261230
       - armv7/cli-auth-home-persistence-20261230
+      - armv7/libcxx-posix-feature-macros-20261230
+      - armv7/libcxx-prebuild-gate-staged-20261230
+      - armv7/cli-input-readiness-staged-20261230
   pull_request:
     branches:
       - main
@@ -13,6 +16,8 @@ on:
       - armv7/cli-graphics-orangepi-one-recipe-20261226
       - armv7/elf-runtime-cli-ci-contracts-20261229
       - armv7/relibc-clock-headers-20261230
+      - armv7/cli-auth-home-persistence-20261230
+      - armv7/libcxx-posix-feature-macros-20261230
     paths:
       - ".cargo/**"
       - ".gitlab-ci.yml"
@@ -56,6 +61,18 @@ jobs:
           set -euo pipefail
           bash -n scripts/test-armv7-virtio-gpu-qemu.sh
           bash -n scripts/check-armv7-elf.sh
+          bash -n recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh
+          bash -n scripts/test-armv7-libcxx-prebuild-gate.sh
+          bash scripts/test-armv7-libcxx-prebuild-gate.sh
+          # The guest redoxfs mount utility and host image writer must use the same on-disk format.
+          grep -Fq 'rev = "92e189255d61b21b21b76ae9586bf4183663e30c"' recipes/core/redoxfs/recipe.toml
+          grep -Fq 'cargo +stable install --git https://github.com/danimesq/redoxfs.git --rev 92e189255d61b21b21b76ae9586bf4183663e30c --locked' .github/workflows/armv7-h3-userspace.yml
+          # Pin the shell syntax used by the CLI readiness helper and the login binary used by the guest.
+          grep -Fq 'rev = "18a62a16329a59a4a12a542f4211eb1ecad83a91"' recipes/core/ion/recipe.toml
+          grep -Fq 'rev = "0296a68c2336582ff602ce30f7e09323df94cf0f"' recipes/core/userutils/recipe.toml
+          # Keep the redoxer recipe at the exact git revision already recorded in Cargo.lock.
+          grep -Fq 'rev = "4eebe8b2f319ad039a2158b354607776a4881536"' recipes/dev/redoxer/recipe.toml
+          grep -Fq 'source = "git+https://github.com/danimesq/redoxer.git?branch=armv7-target-support-20261224#4eebe8b2f319ad039a2158b354607776a4881536"' Cargo.lock
           python3 -m py_compile \
             scripts/check-armv7-elf.py \
             scripts/test-armv7-elf-contract.py \
@@ -63,10 +80,16 @@ jobs:
             scripts/check-armv7-cli-rootfs.py \
             scripts/test-armv7-unit-contracts.py \
             scripts/test-armv7-llvm-pt-arm-exidx.py \
-            recipes/dev/llvm-rt21/patch-armv7-elf-header.py
+            recipes/dev/llvm-rt21/patch-armv7-elf-header.py \
+            recipes/dev/llvm-rt21/check_armv7_libcxx_posix_flags.py \
+            scripts/test-armv7-libcxx-posix-flags.py \
+            recipes/dev/rust/patch-libc-redox-armv7.py \
+            scripts/test-armv7-rust-libc-ucontext.py
           python3 scripts/test-armv7-elf-contract.py
           python3 scripts/test-armv7-unit-contracts.py
           python3 scripts/test-armv7-llvm-pt-arm-exidx.py
+          python3 scripts/test-armv7-libcxx-posix-flags.py
+          python3 scripts/test-armv7-rust-libc-ucontext.py
           python3 - <<'PY'
           from pathlib import Path
 
@@ -115,7 +138,7 @@ jobs:
               compile("\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
               checked += 1
               index += 1
-          if checked != 5:
+          if checked != 6:
               raise SystemExit(f"expected 5 embedded Python blocks, found {checked}")
           print(f"validated {checked} CLI runner Python blocks")
           PY
@@ -136,6 +159,9 @@ jobs:
           PY
           grep -Fq 'file:/opt/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh
           grep -Fq 'ARMV7_CLI_AUTHENTICATED' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'ARMV7_GETTY_READY tty=2' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'ARMV7_USB_HID_READY device=' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'ARMV7_CLI_INPUT_ROUTE_READY vt=2' scripts/test-armv7-cli-console-qemu.sh
           if grep -Fq '/tmp/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh; then
             echo "CLI login marker home must survive Base's 00_tmp cleanup" >&2
             exit 1
@@ -152,7 +178,7 @@ jobs:
               exit 1
             fi
           done
-          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
+          grep -Fq 'rev = "fc0038a18e3fb66fe337bc61234c8e71329e1efc"' recipes/core/base/recipe.toml
           if grep -Fq "d084ea2191c8e5c6ec54634772a37bd61d066494" docs/armv7-userspace-build-readiness.md; then
             echo "Readiness documentation still describes the wrong Base snapshot" >&2
             exit 1
@@ -165,7 +191,7 @@ jobs:
           fi
           # Validate the exact Base source commit pinned by the Orange Pi recipe.
           base_source="$RUNNER_TEMP/base-drawbench-main.rs"
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/fc0038a18e3fb66fe337bc61234c8e71329e1efc/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
           grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
           grep -Fq 'default 720x576 (576p) mode' "$base_source"
 
@@ -416,7 +442,7 @@ jobs:
           if expected_stage not in text:
               raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
           recipe = Path("recipes/core/relibc/recipe.toml").read_text(encoding="utf-8")
-          if 'rev = "d4f1f6502d6f8abe9d504b3a64beb9d9545946bb"' not in recipe:
+          if 'rev = "d2f160b2280ad21bb4280a897274bec5251f9019"' not in recipe:
               raise SystemExit("Relibc recipe pin does not match the audited ARMv7 contract")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
@@ -744,11 +770,12 @@ jobs:
           grep -q 'Class:.*ELF32' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
           grep -q 'Machine:.*ARM' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
 
-      - name: Install matching RedoxFS 0.8 archiver
+      - name: Install RedoxFS archiver from the exact guest source revision
         run: |
           set -euo pipefail
           rustup toolchain install stable --profile minimal
-          cargo +stable install redoxfs --version 0.8.0 --locked \
+          cargo +stable install --git https://github.com/danimesq/redoxfs.git \
+            --rev 92e189255d61b21b21b76ae9586bf4183663e30c --locked \
             --no-default-features --features std,log --bin redoxfs-ar
 
       - name: Boot ARMv7 Redox with VirtIO-GPU and verify pixels
@@ -759,7 +786,7 @@ jobs:
           ROOTFS_DIR: ${{ github.workspace }}/armv7-rootfs
           QEMU_LOG: ${{ github.workspace }}/armv7-virtio-gpu-qemu.log
           SCREENSHOT: ${{ github.workspace }}/armv7-virtio-gpu.ppm
-          QEMU_TIMEOUT: "180"
+          QEMU_TIMEOUT: "420"
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
@@ -777,7 +804,7 @@ jobs:
           SCANOUT_PPM: ${{ github.workspace }}/armv7-cli-scanout.ppm
           CLI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-console.ppm
           KIBI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-kibi.ppm
-          QEMU_TIMEOUT: "300"
+          QEMU_TIMEOUT: "780"
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"

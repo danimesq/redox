@@ -183,11 +183,14 @@ is still pending.
 ## 🌈 Deterministic graphics test integration
 
 The ARMv7 Base recipe is pinned to
-`danimesq/base` revision `7ab2c17812bbe4c19b014e8219da4afd1e577e30`
-(the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
-That revision includes an opt-in `drawbench --smoke` mode that paints eight
+`danimesq/base` revision `fc0038a18e3fb66fe337bc61234c8e71329e1efc`
+(the head of [base PR #20](https://github.com/danimesq/base/pull/20), stacked
+on [base PR #15](https://github.com/danimesq/base/pull/15)).
+That revision retains the opt-in `drawbench --smoke` mode that paints eight
 ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
-The standard Base image is unchanged unless `ARMV7_GFX_SMOKE=1` is passed.
+It also provides opt-in getty and USB HID readiness markers for the CLI
+acceptance test. The standard Base image is unchanged unless the corresponding
+CI-only variables are set.
 
 The workflow verifies the PCI driver table entry `1AF4:1050`, the packaged
 `virtio-gpud`, the smoke binary and service, and the resulting InitFS. It
@@ -347,3 +350,43 @@ The runner preserves the six-field semicolon-delimited Redox
 `/etc/passwd` format, makes the isolated test-home directories writable
 for the test UID, and keeps the marker file readable. A preflight gate rejects
 a regression back to the transient `/tmp` location.
+
+
+## 🌈 libc++ strict-C++23 POSIX clock visibility
+
+The integrated push and pull-request runs
+[52800686245](https://github.com/danimesq/redox/actions/runs/52800686245),
+[52800694891](https://github.com/danimesq/redox/actions/runs/52800694891),
+and the subsequent PR run
+[52831422911](https://github.com/danimesq/redox/actions/runs/52831422911)
+failed while compiling LLVM 21 libc++'s `chrono.cpp`: Relibc's
+`CLOCK_REALTIME` and `CLOCK_MONOTONIC` identifiers were not visible.
+
+The latest failed compiler command **did contain**
+`-D_POSIX_C_SOURCE=200809L`. Therefore the earlier diagnosis that the
+POSIX macro was simply not propagated was incomplete and is superseded.
+
+The command used `--target=armv7-unknown-redox`, but LLVM 21's target
+triple handling does not define Relibc's platform-selection macro
+`__redox__` for that target. Relibc's `cbindgen.globdefs.toml` maps
+`target_os=redox` to `__redox__`; the generated public headers use this
+macro to select Redox-specific declarations. Without it, the C++ translation
+unit can receive the POSIX feature level while still not seeing the
+Redox-specific clock IDs.
+
+The ARMv7 recipe now supplies both flags through libc++'s supported
+`LIBCXX_ADDITIONAL_COMPILE_FLAGS` option:
+
+- `-D__redox__` selects the Redox declarations in Relibc's generated C headers.
+- `-D_POSIX_C_SOURCE=200809L` requests the POSIX.1-2008 API surface.
+
+The compile-database checker now requires both flags on the actual
+`libcxx/src/chrono.cpp` compiler invocation. Its fixtures separately reject
+commands missing either flag, as well as a compile database with no
+`chrono.cpp` entry. The preflight checks both recipe settings and tests.
+
+This is a targeted compiler-target identity correction, not a change to
+Relibc's clock IDs or a weakening of its global feature-test behavior.
+The integrated ARMv7 build remains the acceptance test; the issue is not
+considered resolved until `chrono.cpp` compiles and the remaining runtime
+stages succeed.
