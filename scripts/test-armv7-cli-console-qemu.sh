@@ -139,9 +139,22 @@ if route_marker in route_content:
     raise SystemExit(f"CLI input-route marker already exists in {route_path}")
 if route_content.count(route_command) != 1:
     raise SystemExit(f"expected exactly one {route_command!r} in {route_path}")
+# The Init legacy-script parser launches one process per line; keep the
+# compound readiness check in a real Ion script, not inline shell syntax.
+helper_path = route_path.parents[2] / "bin" / "armv7-cli-input-route"
+helper_source = (
+    "#!/usr/bin/ion\n"
+    "test -e /scheme/fbcon.2 && inputd -A 2 && "
+    "echo ARMV7_CLI_INPUT_ROUTE_READY vt=2 > /scheme/debug/no-preserve\n"
+)
+helper_path.parent.mkdir(parents=True, exist_ok=True)
+helper_path.write_text(helper_source, encoding="utf-8")
+helper_path.chmod(0o755)
+if helper_source.count(route_command) != 1:
+    raise SystemExit("CLI input-route helper must activate VT2 exactly once")
 route_content = route_content.replace(
     route_command,
-    route_command + f' && echo {route_marker} > /scheme/debug/no-preserve',
+    "/usr/bin/armv7-cli-input-route",
     1,
 )
 route_path.write_text(route_content, encoding="utf-8")

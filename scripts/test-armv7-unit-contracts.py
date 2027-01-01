@@ -26,7 +26,11 @@ def check_cli_input_route_readiness() -> None:
         '"$ROOT_DIR/usr/lib/init.d/30_console_switch"',
         "for raw_path in sys.argv[1:3]:",
         "route_path = pathlib.Path(sys.argv[3])",
-        "inputd -A 2",
+        "helper_path = route_path.parents[2] / \"bin\" / \"armv7-cli-input-route\"",
+        "helper_source = (",
+        "test -e /scheme/fbcon.2 && inputd -A 2 && ",
+        "helper_path.chmod(0o755)",
+        'route_command = "inputd -A 2"',
         "ARMV7_CLI_INPUT_ROUTE_READY vt=2",
         'wait_for_marker "ARMV7_CLI_INPUT_ROUTE_READY vt=2" 120',
     )
