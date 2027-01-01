@@ -3,7 +3,7 @@ description = "Redox POSIX/C Standard Library"
 
 [source]
 git = "https://github.com/danimesq/relibc.git"
-rev = "d4f1f6502d6f8abe9d504b3a64beb9d9545946bb"
+rev = "d2f160b2280ad21bb4280a897274bec5251f9019"
 
 [build]
 template = "custom"
