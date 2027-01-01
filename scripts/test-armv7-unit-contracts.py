@@ -152,7 +152,9 @@ def check_qemu_timeout_budgets() -> None:
     # Reserve at least 60 seconds after marker windows for QMP capture,
     # drawbench's hold, keyboard injection and process teardown.
     gpu_required = sum(marker_waits(gpu)) + 60
-    cli_required = sum(marker_waits(cli)) + 60
+    # CLI also polls the post-login Ion marker for up to 60 seconds; reserve
+    # another 60 seconds beyond that for typing, Kibi save/readback and QMP.
+    cli_required = sum(marker_waits(cli)) + 120
     if gpu_default < gpu_required:
         raise SystemExit(f"GPU QEMU timeout {gpu_default}s is below its {gpu_required}s marker budget")
     if cli_default < cli_required:
