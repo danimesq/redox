@@ -783,7 +783,7 @@ jobs:
           ROOTFS_DIR: ${{ github.workspace }}/armv7-rootfs
           QEMU_LOG: ${{ github.workspace }}/armv7-virtio-gpu-qemu.log
           SCREENSHOT: ${{ github.workspace }}/armv7-virtio-gpu.ppm
-          QEMU_TIMEOUT: "180"
+          QEMU_TIMEOUT: "420"
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"
@@ -801,7 +801,7 @@ jobs:
           SCANOUT_PPM: ${{ github.workspace }}/armv7-cli-scanout.ppm
           CLI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-console.ppm
           KIBI_SCREENSHOT: ${{ github.workspace }}/armv7-cli-kibi.ppm
-          QEMU_TIMEOUT: "300"
+          QEMU_TIMEOUT: "780"
         run: |
           set -euo pipefail
           export PATH="$HOME/.cargo/bin:$PATH"

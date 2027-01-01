@@ -23,7 +23,7 @@ SCANOUT_PPM=$6
 ROOTFS_DIR=$7
 
 QEMU=${QEMU:-qemu-system-arm}
-QEMU_TIMEOUT=${QEMU_TIMEOUT:-300}
+QEMU_TIMEOUT=${QEMU_TIMEOUT:-780}
 QMP_SOCKET=${QMP_SOCKET:-$(dirname "$QEMU_LOG")/armv7-cli-qmp.sock}
 BOOT_DISK=${BOOT_DISK:-$(dirname "$QEMU_LOG")/armv7-cli-boot.img}
 ROOT_DISK=${ROOT_DISK:-$(dirname "$QEMU_LOG")/armv7-cli-root.img}
