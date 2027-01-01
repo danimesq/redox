@@ -305,7 +305,7 @@ wait_for_marker "init: switchroot to /usr /etc" 120
 # HID marker means the input path is prepared, not that a key was received;
 # the post-login Ion marker below proves the complete keyboard-to-shell path.
 wait_for_marker "ARMV7_GETTY_READY tty=2" 120
-wait_for_marker "ARMV7_USB_HID_READY" 120
+wait_for_marker "ARMV7_USB_HID_READY device=" 120
 
 # Type through the emulated USB keyboard. Writing command output to the
 # existing debug scheme creates serial markers that CI can assert without OCR.
