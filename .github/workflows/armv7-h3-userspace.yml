@@ -64,6 +64,9 @@ jobs:
           bash -n recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh
           bash -n scripts/test-armv7-libcxx-prebuild-gate.sh
           bash scripts/test-armv7-libcxx-prebuild-gate.sh
+          # Build the host image writer from the exact source revision mounted by the guest.
+          grep -Fq 'rev = "92e189255d61b21b21b76ae9586bf4183663e30c"' recipes/core/redoxfs/recipe.toml
+          grep -Fq 'cargo +stable install --git https://github.com/danimesq/redoxfs.git --rev 92e189255d61b21b21b76ae9586bf4183663e30c --locked' .github/workflows/armv7-h3-userspace.yml
           python3 -m py_compile \
             scripts/check-armv7-elf.py \
             scripts/test-armv7-elf-contract.py \
@@ -768,11 +771,12 @@ jobs:
           grep -q 'Class:.*ELF32' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
           grep -q 'Machine:.*ARM' "$GITHUB_WORKSPACE/armv7-h3-loader-elf-header.txt"
 
-      - name: Install matching RedoxFS 0.8 archiver
+      - name: Install RedoxFS archiver from the exact guest source revision
         run: |
           set -euo pipefail
           rustup toolchain install stable --profile minimal
-          cargo +stable install redoxfs --version 0.8.0 --locked \
+          cargo +stable install --git https://github.com/danimesq/redoxfs.git \
+            --rev 92e189255d61b21b21b76ae9586bf4183663e30c --locked \
             --no-default-features --features std,log --bin redoxfs-ar
 
       - name: Boot ARMv7 Redox with VirtIO-GPU and verify pixels

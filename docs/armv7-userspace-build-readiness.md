@@ -218,11 +218,13 @@ device model and real Orange Pi One acceptance.
 ## 🌈 Current stacked CI revision contract
 
 The downstream CLI acceptance branch is stacked on Redox PR #12 at
-`67c89e2f36d5f856aa33019e50cfa1f32b447b0d`. That toolchain branch pins
-`recipes/core/redoxfs` to RedoxFS 0.8.0 commit
-`84288a2f5dd35d7d64bf3c0aba063f9f81ff48c2`, matching the host-side
-`redoxfs-ar` 0.8.0 used to assemble both QEMU guest images. Do not update
-either side independently without validating the filesystem format together.
+`fa8b0d51935e384a4ef755b3edc990afda8cf43c`. That toolchain branch pins
+`recipes/core/redoxfs` to commit
+`92e189255d61b21b21b76ae9586bf4183663e30c` (package version 0.9.1).
+The QEMU host-side `redoxfs-ar` is compiled from that exact same Git
+revision with `--locked`; its lockfile pins the Redox ring and buffer-pool
+dependencies. This keeps the guest mount utility and host image writer on
+the same filesystem code and on the Redox syscall/scheme API used by Base.
 
 The CLI QEMU runner waits for switchroot, getty, device-identified USB HID,
 and the VT2 input-route marker before typing credentials. The disposable
