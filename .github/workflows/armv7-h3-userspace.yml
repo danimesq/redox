@@ -138,7 +138,7 @@ jobs:
               compile("\n".join(body), f"{path}:python-heredoc-{checked + 1}", "exec")
               checked += 1
               index += 1
-          if checked != 5:
+          if checked != 6:
               raise SystemExit(f"expected 5 embedded Python blocks, found {checked}")
           print(f"validated {checked} CLI runner Python blocks")
           PY
@@ -159,6 +159,9 @@ jobs:
           PY
           grep -Fq 'file:/opt/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh
           grep -Fq 'ARMV7_CLI_AUTHENTICATED' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'ARMV7_GETTY_READY tty=2' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'ARMV7_USB_HID_READY device=' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'ARMV7_CLI_INPUT_ROUTE_READY vt=2' scripts/test-armv7-cli-console-qemu.sh
           if grep -Fq '/tmp/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh; then
             echo "CLI login marker home must survive Base's 00_tmp cleanup" >&2
             exit 1
@@ -175,7 +178,7 @@ jobs:
               exit 1
             fi
           done
-          grep -Fq 'rev = "7ab2c17812bbe4c19b014e8219da4afd1e577e30"' recipes/core/base/recipe.toml
+          grep -Fq 'rev = "fc0038a18e3fb66fe337bc61234c8e71329e1efc"' recipes/core/base/recipe.toml
           if grep -Fq "d084ea2191c8e5c6ec54634772a37bd61d066494" docs/armv7-userspace-build-readiness.md; then
             echo "Readiness documentation still describes the wrong Base snapshot" >&2
             exit 1
@@ -188,7 +191,7 @@ jobs:
           fi
           # Validate the exact Base source commit pinned by the Orange Pi recipe.
           base_source="$RUNNER_TEMP/base-drawbench-main.rs"
-          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/7ab2c17812bbe4c19b014e8219da4afd1e577e30/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
+          curl --fail --location --retry 3 "https://raw.githubusercontent.com/danimesq/base/fc0038a18e3fb66fe337bc61234c8e71329e1efc/drivers/graphics/drawbench/src/main.rs" --output "$base_source"
           grep -Fq '.find(|mode| mode.size() == (720, 576))' "$base_source"
           grep -Fq 'default 720x576 (576p) mode' "$base_source"
 
