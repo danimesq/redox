@@ -214,6 +214,23 @@ stale framebuffer cannot satisfy the compositor gate.
 This proves a generic VirtIO-GPU/KMS path if it passes. It does not emulate H3
 DE2, TCON, HDMI controller or PHY. Those still require a separate H3 QEMU
 device model and real Orange Pi One acceptance.
+
+## 🌈 Current stacked CI revision contract
+
+The downstream CLI acceptance branch is stacked on Redox PR #12 at
+`67c89e2f36d5f856aa33019e50cfa1f32b447b0d`. That toolchain branch pins
+`recipes/core/redoxfs` to RedoxFS 0.8.0 commit
+`84288a2f5dd35d7d64bf3c0aba063f9f81ff48c2`, matching the host-side
+`redoxfs-ar` 0.8.0 used to assemble both QEMU guest images. Do not update
+either side independently without validating the filesystem format together.
+
+The CLI QEMU runner waits for switchroot, getty, device-identified USB HID,
+and the VT2 input-route marker before typing credentials. The disposable
+guest's Ion helper checks that `/scheme/fbcon.2` exists before requesting
+`inputd -A 2`; the authenticated Ion marker remains the end-to-end test.
+The GPU and CLI QEMU timeout defaults are 420 and 780 seconds respectively,
+and the workflow checks that the global budgets cover the sequential marker
+waits plus post-marker interaction time.
 ## 🌈 Remaining acceptance gates
 
 1. Complete and test the AArch32 signal save/restore trampoline.
