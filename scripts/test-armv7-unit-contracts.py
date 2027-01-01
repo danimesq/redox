@@ -2,7 +2,6 @@
 """Build synthetic unit/rootfs fixtures and exercise both ARMv7 graph validators."""
 from __future__ import annotations
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -110,26 +109,23 @@ def main():
 
 
 def check_qemu_timeout_budgets() -> None:
-    gpu_path = ROOT / "scripts/test-armv7-virtio-gpu-qemu.sh"
-    cli_path = ROOT / "scripts/test-armv7-cli-console-qemu.sh"
-    workflow_path = ROOT / ".github/workflows/armv7-h3-userspace.yml"
-    gpu = gpu_path.read_text(encoding="utf-8")
-    cli = cli_path.read_text(encoding="utf-8")
-    workflow = workflow_path.read_text(encoding="utf-8")
+    gpu = (ROOT / "scripts/test-armv7-virtio-gpu-qemu.sh").read_text(encoding="utf-8")
+    cli = (ROOT / "scripts/test-armv7-cli-console-qemu.sh").read_text(encoding="utf-8")
+    workflow = (ROOT / ".github/workflows/armv7-h3-userspace.yml").read_text(encoding="utf-8")
 
     def default_timeout(source: str) -> int:
-        match = re.search(r"^QEMU_TIMEOUT=.*:-(\d+)\}$", source, re.MULTILINE)
-        if not match:
-            raise SystemExit("QEMU runner is missing its numeric default timeout")
-        return int(match.group(1))
+        for line in source.splitlines():
+            if line.startswith("QEMU_TIMEOUT="):
+                return int(line.rsplit(":-", 1)[1].rstrip("}"))
+        raise SystemExit("QEMU runner is missing its numeric default timeout")
 
     def marker_waits(source: str) -> list[int]:
-        values = [
-            int(value)
-            for value in re.findall(r'^wait_for_marker ".+" (\d+)    check_cli_input_route_readiness()
-    main()
-, source, re.MULTILINE)
-        ]
+        values = []
+        for line in source.splitlines():
+            if line.startswith("wait_for_marker "):
+                value = line.rsplit(" ", 1)[-1].strip('"')
+                if value.isdigit():
+                    values.append(int(value))
         if not values:
             raise SystemExit("QEMU runner has no bounded readiness-marker waits")
         return values
@@ -138,20 +134,23 @@ def check_qemu_timeout_budgets() -> None:
         start = workflow.find(f"- name: {step_name}")
         if start < 0:
             raise SystemExit(f"workflow is missing QEMU step {step_name!r}")
-        end = workflow.find("\n      - name:", start + 1)
-        step = workflow[start:] if end < 0 else workflow[start:end]
-        match = re.search(r'QEMU_TIMEOUT:\s*"([0-9]+)"', step)
-        if not match:
-            raise SystemExit(f"workflow QEMU step {step_name!r} has no numeric timeout")
-        return int(match.group(1))
+        step_lines = []
+        for line in workflow[start:].splitlines():
+            if line.startswith("      - name:") and step_lines:
+                break
+            step_lines.append(line)
+        for line in step_lines:
+            if "QEMU_TIMEOUT:" in line:
+                return int(line.split('"')[1])
+        raise SystemExit(f"workflow QEMU step {step_name!r} has no numeric timeout")
 
     gpu_default = default_timeout(gpu)
     cli_default = default_timeout(cli)
     if gpu_default != 420 or cli_default != 780:
         raise SystemExit(f"unexpected QEMU timeout defaults: GPU={gpu_default}, CLI={cli_default}")
 
-    # Reserve at least 60 seconds after the sequential marker windows for
-    # drawbench's hold, QMP screenshots, keyboard injection and teardown.
+    # Reserve at least 60 seconds after marker windows for QMP capture,
+    # drawbench's hold, keyboard injection and process teardown.
     gpu_required = sum(marker_waits(gpu)) + 60
     cli_required = sum(marker_waits(cli)) + 60
     if gpu_default < gpu_required:
