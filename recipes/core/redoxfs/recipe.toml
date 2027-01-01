@@ -3,6 +3,8 @@ description = "Official filesystem of the Redox project"
 
 [source]
 git = "https://github.com/danimesq/redoxfs.git"
+# Match the filesystem image creator used by the ARMv7 QEMU acceptance lane.
+rev = "84288a2f5dd35d7d64bf3c0aba063f9f81ff48c2"
 
 [build]
 template = "custom"

@@ -64,6 +64,9 @@ jobs:
           bash -n recipes/dev/llvm-rt21/ninja-armv7-libcxx-checked.sh
           bash -n scripts/test-armv7-libcxx-prebuild-gate.sh
           bash scripts/test-armv7-libcxx-prebuild-gate.sh
+          # The guest redoxfs mount utility and host image writer must use the same on-disk format.
+          grep -Fq 'rev = "84288a2f5dd35d7d64bf3c0aba063f9f81ff48c2"' recipes/core/redoxfs/recipe.toml
+          grep -Fq 'cargo +stable install redoxfs --version 0.8.0 --locked' .github/workflows/armv7-h3-userspace.yml
           python3 -m py_compile \
             scripts/check-armv7-elf.py \
             scripts/test-armv7-elf-contract.py \
