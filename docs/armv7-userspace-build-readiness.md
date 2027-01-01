@@ -184,10 +184,13 @@ is still pending.
 
 The ARMv7 Base recipe is pinned to
 `danimesq/base` revision `fc0038a18e3fb66fe337bc61234c8e71329e1efc`
-(the head of [base PR #15](https://github.com/danimesq/base/pull/15)).
-That revision includes an opt-in `drawbench --smoke` mode that paints eight
+(the head of [base PR #20](https://github.com/danimesq/base/pull/20), stacked
+on [base PR #15](https://github.com/danimesq/base/pull/15)).
+That revision retains the opt-in `drawbench --smoke` mode that paints eight
 ARGB8888 colour bars and an 8-pixel border using the real VT/inputd/KMS path.
-The standard Base image is unchanged unless `ARMV7_GFX_SMOKE=1` is passed.
+It also provides opt-in getty and USB HID readiness markers for the CLI
+acceptance test. The standard Base image is unchanged unless the corresponding
+CI-only variables are set.
 
 The workflow verifies the PCI driver table entry `1AF4:1050`, the packaged
 `virtio-gpud`, the smoke binary and service, and the resulting InitFS. It
