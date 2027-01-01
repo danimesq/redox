@@ -454,7 +454,7 @@ jobs:
           if expected_stage not in text:
               raise SystemExit("freestanding Relibc stage path must include COOKBOOK_CROSS_TARGET")
           recipe = Path("recipes/core/relibc/recipe.toml").read_text(encoding="utf-8")
-          if 'rev = "d4f1f6502d6f8abe9d504b3a64beb9d9545946bb"' not in recipe:
+          if 'rev = "d2f160b2280ad21bb4280a897274bec5251f9019"' not in recipe:
               raise SystemExit("Relibc recipe pin does not match the audited ARMv7 contract")
           print("ARMV7_FREESTANDING_RELIBC_TARGET_CONTRACT_PASS")
           PY
