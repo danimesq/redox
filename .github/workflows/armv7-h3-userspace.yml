@@ -147,6 +147,14 @@ jobs:
           PY
           grep -Fq 'file:/opt/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh
           grep -Fq 'ARMV7_CLI_AUTHENTICATED' scripts/test-armv7-cli-console-qemu.sh
+          # Require the readiness markers that are emitted only after getty and
+          # the USB HID input path are prepared, not generic log substrings.
+          grep -Fq 'wait_for_marker "ARMV7_GETTY_READY tty=2" 120' scripts/test-armv7-cli-console-qemu.sh
+          grep -Fq 'wait_for_marker "ARMV7_USB_HID_READY device=" 120' scripts/test-armv7-cli-console-qemu.sh
+          if grep -Fq 'wait_for_marker "ARMV7_USB_HID_READY" 120' scripts/test-armv7-cli-console-qemu.sh; then
+            echo "CLI runner must require a device-identified HID readiness marker" >&2
+            exit 1
+          fi
           if grep -Fq '/tmp/armv7-cli-home' scripts/test-armv7-cli-console-qemu.sh; then
             echo "CLI login marker home must survive Base's 00_tmp cleanup" >&2
             exit 1
