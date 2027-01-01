@@ -105,7 +105,7 @@ PY
 
 # Enable readiness markers only in this disposable guest image. The PCID
 # spawner's environment is inherited by xhcid and its USB HID subdrivers.
-python3 - "$ROOT_DIR/usr/lib/init.d/00_pcid-spawner.service" "$ROOT_DIR/usr/lib/init.d/getty@.service" <<'PY'
+python3 - "$ROOT_DIR/usr/lib/init.d/00_pcid-spawner.service" "$ROOT_DIR/usr/lib/init.d/getty@.service" "$ROOT_DIR/usr/lib/init.d/30_console_switch" <<'PY'
 import pathlib
 import sys
 
@@ -125,6 +125,26 @@ for raw_path in sys.argv[1:]:
         1,
     )
     path.write_text(content, encoding="utf-8")
+
+# Wait until the console-switch startup script has completed inputd's VT2
+# assignment. Getty and HID readiness alone do not prove that inputd routes
+# keyboard events to the graphical login session.
+route_path = pathlib.Path(sys.argv[3])
+if not route_path.is_file():
+    raise SystemExit(f"missing CLI console-switch script: {route_path}")
+route_content = route_path.read_text(encoding="utf-8")
+route_command = "inputd -A 2"
+route_marker = "ARMV7_CLI_INPUT_ROUTE_READY vt=2"
+if route_marker in route_content:
+    raise SystemExit(f"CLI input-route marker already exists in {route_path}")
+if route_content.count(route_command) != 1:
+    raise SystemExit(f"expected exactly one {route_command!r} in {route_path}")
+route_content = route_content.replace(
+    route_command,
+    route_command + f' && echo {route_marker} > /scheme/debug/no-preserve',
+    1,
+)
+route_path.write_text(route_content, encoding="utf-8")
 PY
 
 mkdir -p "$ROOT_DIR/opt/armv7-cli-home/.config/ion"
@@ -306,6 +326,7 @@ wait_for_marker "init: switchroot to /usr /etc" 120
 # the post-login Ion marker below proves the complete keyboard-to-shell path.
 wait_for_marker "ARMV7_GETTY_READY tty=2" 120
 wait_for_marker "ARMV7_USB_HID_READY device=" 120
+wait_for_marker "ARMV7_CLI_INPUT_ROUTE_READY vt=2" 120
 
 # Type through the emulated USB keyboard. Writing command output to the
 # existing debug scheme creates serial markers that CI can assert without OCR.

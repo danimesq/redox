@@ -17,6 +17,25 @@ def write(path: Path, data: str, executable: bool = False):
         path.chmod(0o755)
 
 
+
+
+def check_cli_input_route_readiness() -> None:
+    runner_path = ROOT / "scripts/test-armv7-cli-console-qemu.sh"
+    source = runner_path.read_text(encoding="utf-8")
+    required = (
+        '"$ROOT_DIR/usr/lib/init.d/30_console_switch"',
+        "inputd -A 2",
+        "ARMV7_CLI_INPUT_ROUTE_READY vt=2",
+        'wait_for_marker "ARMV7_CLI_INPUT_ROUTE_READY vt=2" 120',
+    )
+    for item in required:
+        if item not in source:
+            raise SystemExit(f"CLI QEMU runner is missing input-route readiness contract: {item}")
+    if source.index('wait_for_marker "ARMV7_CLI_INPUT_ROUTE_READY vt=2" 120') > source.index('text("user")'):
+        raise SystemExit("CLI runner sends the username before inputd confirms VT2 routing")
+    print("ARMV7_CLI_INPUT_ROUTE_READINESS_CONTRACT_PASS")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="armv7-unit-contract-") as tmp:
         root = Path(tmp)
@@ -84,4 +103,5 @@ def main():
 
 
 if __name__ == "__main__":
+    check_cli_input_route_readiness()
     main()
